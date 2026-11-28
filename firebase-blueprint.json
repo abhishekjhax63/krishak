@@ -1,0 +1,498 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered KRISHAK user profile with role and regional defaults",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["FARMER", "EXPERT", "ADMIN"] },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "state": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "village": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator authorization record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Farm": {
+      "title": "Farm",
+      "description": "Registered agricultural plot owned by a farmer, optionally tagged with Khata/Khesra land record numbers",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "village": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tehsil": { "type": "string", "maxLength": 80 },
+        "khataNumber": { "type": "string", "maxLength": 40 },
+        "khesraNumber": { "type": "string", "maxLength": 40 },
+        "soilType": { "type": "string", "maxLength": 60 },
+        "farmName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cropType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "plantingDate": { "type": "string", "maxLength": 32 },
+        "cropStage": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "areaHectares": { "type": "number" },
+        "irrigationMethod": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "drainageCondition": { "type": "string", "enum": ["GOOD", "MODERATE", "POOR"] },
+        "expectedYieldQuintalsPerHa": { "type": "number" },
+        "expectedPricePerQuintal": { "type": "number" },
+        "centerLat": { "type": "number" },
+        "centerLng": { "type": "number" },
+        "alertPreferences": {
+          "type": "object",
+          "description": "Per-land smart alert preferences (Phase 5/17)",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "hazards": { "type": "array" },
+            "minSeverity": { "type": "string", "enum": ["MODERATE", "HIGH", "SEVERE"] }
+          },
+          "required": ["enabled", "hazards", "minSeverity"]
+        },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "farmerName", "state", "district", "village", "farmName",
+        "cropType", "plantingDate", "cropStage", "areaHectares", "irrigationMethod",
+        "drainageCondition", "expectedYieldQuintalsPerHa", "expectedPricePerQuintal",
+        "centerLat", "centerLng", "isDemo", "createdAt", "updatedAt"
+      ]
+    },
+    "FarmBoundary": {
+      "title": "FarmBoundary",
+      "description": "Polygon boundary geometry for a registered farm",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "points": { "type": "array" },
+        "calculatedAreaHectares": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "points", "calculatedAreaHectares", "updatedAt"]
+    },
+    "CropObservation": {
+      "title": "CropObservation",
+      "description": "Field observation logged by farmer for digital twin timeline",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "stage": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "cropType", "stage", "note", "createdAt"]
+    },
+    "CropScreening": {
+      "title": "CropScreening",
+      "description": "AI crop image interpretation record",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "imageName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "analysisSummary": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "uncertaintyNote": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "nextSteps": { "type": "array" },
+        "modelUsed": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "cropType", "imageName", "analysisSummary", "uncertaintyNote", "nextSteps", "modelUsed", "createdAt"]
+    },
+    "WeatherSnapshot": {
+      "title": "WeatherSnapshot",
+      "description": "Cached Open-Meteo weather snapshot for a farm",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "currentTempC": { "type": "number" },
+        "humidityPct": { "type": "number" },
+        "rainfallMm": { "type": "number" },
+        "windKmh": { "type": "number" },
+        "fetchedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "provider", "currentTempC", "humidityPct", "rainfallMm", "windKmh", "fetchedAt"]
+    },
+    "RiskReport": {
+      "title": "RiskReport",
+      "description": "Deterministic heuristic crop risk evaluation report",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "riskIndex": { "type": "number" },
+        "riskCategory": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH", "SEVERE"] },
+        "ruleVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "riskIndex", "riskCategory", "ruleVersion", "summary", "createdAt"]
+    },
+    "FinancialScenario": {
+      "title": "FinancialScenario",
+      "description": "Hypothetical what-if crop loss & intervention scenario",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scenarioName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "grossValue": { "type": "number" },
+        "baselineLossAmount": { "type": "number" },
+        "postInterventionLossAmount": { "type": "number" },
+        "avoidedLoss": { "type": "number" },
+        "netBenefit": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "scenarioName", "grossValue", "baselineLossAmount", "postInterventionLossAmount", "avoidedLoss", "netBenefit", "createdAt"]
+    },
+    "DistrictScenario": {
+      "title": "DistrictScenario",
+      "description": "District agricultural hazard and response scenario",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hazardType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "isSimulated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "state", "district", "hazardType", "title", "isSimulated", "createdAt"]
+    },
+    "Village": {
+      "title": "Village",
+      "description": "Village agricultural exposure reference entry",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "state": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "villageName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "cropAreaHa": { "type": "number" },
+        "riskScore": { "type": "number" },
+        "isSimulated": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "state", "district", "villageName", "cropAreaHa", "riskScore", "isSimulated", "updatedAt"]
+    },
+    "ResourceInventory": {
+      "title": "ResourceInventory",
+      "description": "District emergency agricultural resource inventory",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "resourceType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "availableQuantity": { "type": "number" },
+        "costPerUnit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "district", "resourceType", "availableQuantity", "costPerUnit", "updatedAt"]
+    },
+    "ResourceAllocation": {
+      "title": "ResourceAllocation",
+      "description": "Deterministic district resource allocation plan",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "objectiveSummary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "totalAllocatedCost": { "type": "number" },
+        "totalProtectedAreaHa": { "type": "number" },
+        "isSimulated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "district", "objectiveSummary", "totalAllocatedCost", "totalProtectedAreaHa", "isSimulated", "createdAt"]
+    },
+    "Alert": {
+      "title": "Alert",
+      "description": "Bilingual agricultural risk alert for a farmer",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "titleHi": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "messageEn": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "messageHi": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "farmId", "titleEn", "titleHi", "messageEn", "messageHi", "severity", "isRead", "createdAt"]
+    },
+    "ActionLog": {
+      "title": "ActionLog",
+      "description": "Farmer action audit log",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "farmId", "actionType", "summary", "createdAt"]
+    },
+    "VoiceCommandLog": {
+      "title": "VoiceCommandLog",
+      "description": "Minimal privacy-aware voice command log",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "intentAction": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "executed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "intentAction", "language", "executed", "createdAt"]
+    },
+    "SatelliteObservation": {
+      "title": "SatelliteObservation",
+      "description": "Satellite observation availability metadata for a farm",
+      "type": "object",
+      "properties": {
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["UNCONFIGURED", "AVAILABLE", "CLOUD_OBSCURED"] },
+        "note": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmId", "ownerId", "provider", "status", "note", "createdAt"]
+    },
+    "ExpertReview": {
+      "title": "ExpertReview",
+      "description": "Agronomy expert review attached to a crop screening",
+      "type": "object",
+      "properties": {
+        "screeningId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "expertId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["PENDING", "REVIEWED", "ESCALATED"] },
+        "notes": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["screeningId", "farmId", "ownerId", "expertId", "status", "notes", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Persisted bilingual smart alert generated from a validated farm risk assessment (Phase 9/10/17)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hazardType": { "type": "string", "enum": ["FLOOD", "HEAVY_RAINFALL", "DROUGHT", "HEATWAVE", "STRONG_WIND"] },
+        "category": {
+          "type": "string",
+          "enum": ["FLOOD_EXPOSURE", "HEAVY_RAINFALL", "HEAT_RISK", "DROUGHT", "STRONG_WIND", "CROP_WEATHER_RISK", "RISK_ESCALATION", "RISK_REPORT_UPDATE"]
+        },
+        "severity": { "type": "string", "enum": ["LOW", "MODERATE", "HIGH", "SEVERE", "UNKNOWN"] },
+        "riskScore": { "type": "number" },
+        "horizon": { "type": "string", "enum": ["NOW", "24H", "48H", "72H", "7D"] },
+        "sourceType": { "type": "string", "enum": ["FORECAST", "OBSERVATION", "SIMULATION", "NONE"] },
+        "dataStatus": { "type": "string", "enum": ["LIVE", "CACHED", "SIMULATED", "UNAVAILABLE"] },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleHi": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "messageEn": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "messageHi": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "reasonEn": { "type": "string", "maxLength": 600 },
+        "reasonHi": { "type": "string", "maxLength": 600 },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "source": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "dedupKey": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "maxLength": 40 },
+        "deliveryStatus": { "type": "string", "enum": ["PENDING", "DELIVERED", "FAILED", "SKIPPED"] },
+        "deliveryChannels": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "farmId", "farmName", "hazardType", "category", "severity",
+        "riskScore", "horizon", "sourceType", "dataStatus", "titleEn", "titleHi",
+        "messageEn", "messageHi", "language", "source", "dedupKey", "isRead",
+        "deliveryStatus", "deliveryChannels", "isDemo", "createdAt"
+      ]
+    },
+    "NotificationPreferences": {
+      "title": "NotificationPreferences",
+      "description": "Per-user smart alert preferences including hazard filters, minimum severity and quiet hours (Phase 9/17)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabledHazards": { "type": "array" },
+        "minSeverity": { "type": "string", "enum": ["MODERATE", "HIGH", "SEVERE"] },
+        "inAppEnabled": { "type": "boolean" },
+        "browserPushEnabled": { "type": "boolean" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "quietHoursStart": { "type": "string", "maxLength": 5 },
+        "quietHoursEnd": { "type": "string", "maxLength": 5 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "enabledHazards", "minSeverity", "inAppEnabled",
+        "browserPushEnabled", "quietHoursEnabled", "quietHoursStart",
+        "quietHoursEnd", "updatedAt"
+      ]
+    },
+    "NotificationDelivery": {
+      "title": "NotificationDelivery",
+      "description": "Immutable delivery audit record per notification channel attempt (Phase 9)",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["IN_APP", "BROWSER_PUSH"] },
+        "status": { "type": "string", "enum": ["PENDING", "DELIVERED", "FAILED", "SKIPPED"] },
+        "attemptedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "userId", "channel", "status", "attemptedAt"]
+    },
+    "RiskHistoryEntry": {
+      "title": "RiskHistoryEntry",
+      "description": "Append-only snapshot of a farm risk assessment cycle used for the disaster risk timeline",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assessedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "horizon": { "type": "string", "enum": ["NOW", "24H", "48H", "72H", "7D"] },
+        "dataFreshness": { "type": "string", "enum": ["LIVE", "CACHED", "UNAVAILABLE"] },
+        "isDemo": { "type": "boolean" },
+        "summary": { "type": "object" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "assessedAt", "horizon", "dataFreshness", "isDemo", "summary", "items", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles partitioned by Firebase Auth UID"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization documents"
+    },
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Farmer agricultural plots"
+    },
+    "/farmBoundaries/{boundaryId}": {
+      "schema": { "$ref": "#/entities/FarmBoundary" },
+      "description": "GeoJSON polygon boundaries per farm"
+    },
+    "/cropObservations/{observationId}": {
+      "schema": { "$ref": "#/entities/CropObservation" },
+      "description": "Farmer field observations"
+    },
+    "/cropScreenings/{screeningId}": {
+      "schema": { "$ref": "#/entities/CropScreening" },
+      "description": "Gemini Crop Care image screenings"
+    },
+    "/weatherSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/WeatherSnapshot" },
+      "description": "Open-Meteo weather snapshots"
+    },
+    "/riskReports/{reportId}": {
+      "schema": { "$ref": "#/entities/RiskReport" },
+      "description": "Deterministic Risk Shield evaluations"
+    },
+    "/financialScenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/FinancialScenario" },
+      "description": "Saved financial what-if scenarios"
+    },
+    "/districtScenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/DistrictScenario" },
+      "description": "District hazard scenarios"
+    },
+    "/villages/{villageId}": {
+      "schema": { "$ref": "#/entities/Village" },
+      "description": "District village exposure records"
+    },
+    "/resourceInventories/{inventoryId}": {
+      "schema": { "$ref": "#/entities/ResourceInventory" },
+      "description": "District emergency resource inventory"
+    },
+    "/resourceAllocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/ResourceAllocation" },
+      "description": "Deterministic resource allocation results"
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/Alert" },
+      "description": "Farmer alerts with read/unread state"
+    },
+    "/actionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActionLog" },
+      "description": "Farmer action audit trail"
+    },
+    "/voiceCommandLogs/{logId}": {
+      "schema": { "$ref": "#/entities/VoiceCommandLog" },
+      "description": "Minimal voice command execution logs"
+    },
+    "/satelliteObservations/{obsId}": {
+      "schema": { "$ref": "#/entities/SatelliteObservation" },
+      "description": "Satellite observation availability metadata"
+    },
+    "/expertReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/ExpertReview" },
+      "description": "Expert agronomy reviews"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Persisted bilingual smart alerts (Phase 9)"
+    },
+    "/notification_preferences/{userId}": {
+      "schema": { "$ref": "#/entities/NotificationPreferences" },
+      "description": "Per-user alert preferences, quiet hours and hazard filters (Phase 9/17)"
+    },
+    "/notification_deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/NotificationDelivery" },
+      "description": "Delivery audit trail per notification channel (Phase 9)"
+    },
+    "/risk_history/{entryId}": {
+      "schema": { "$ref": "#/entities/RiskHistoryEntry" },
+      "description": "Append-only farm risk assessment history (Phase 7/12)"
+    }
+  },
+  "logicalEntityMap": {
+    "description": "Phase 15 logical entity names mapped to their physical storage in this build. Entities marked derived are computed at runtime and are not persisted as standalone documents (honesty rule: no fabricated hazard data).",
+    "saved_lands": { "physical": "farms", "note": "Saved farm lands are persisted as Farm documents with embedded alertPreferences" },
+    "land_boundaries": { "physical": "farmBoundaries", "note": "GeoJSON polygon rings persisted per farm" },
+    "farm_risk_assessments": { "physical": "risk_history", "note": "Each risk_history entry embeds the per-farm assessments for that cycle" },
+    "notifications": { "physical": "notifications", "note": "Persisted smart alerts" },
+    "notification_preferences": { "physical": "notification_preferences", "note": "Per-user alert preferences" },
+    "notification_deliveries": { "physical": "notification_deliveries", "note": "Delivery audit records" },
+    "risk_history": { "physical": "risk_history", "note": "Assessment cycle timeline" },
+    "hazard_layers": { "physical": null, "note": "DERIVED at runtime from Open-Meteo forecasts and labelled simulations; never persisted as authoritative polygons" },
+    "hazard_events": { "physical": null, "note": "DERIVED at runtime from hazard layers; not persisted in this build" },
+    "monitoring_jobs": { "physical": null, "note": "Background job runs server-side (server.ts + src/services/monitoringJob.ts) and persists state to .krishak-monitoring-state.json, not Firestore" }
+  }
+}

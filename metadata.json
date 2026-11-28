@@ -1,0 +1,6 @@
+{
+  "name": "KRISHAK — कृषक",
+  "description": "One Platform. Every Farmer. Every Field. AI-powered bilingual agricultural intelligence, crop risk shield, digital twin, financial simulator, and disaster command center.",
+  "requestFramePermissions": ["geolocation", "microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

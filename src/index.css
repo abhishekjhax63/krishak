@@ -1,0 +1,2167 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* ==========================================================================
+   LOVABLE DESIGN SYSTEM
+   Visual identity ported from the KRISHAK Lovable project: oklch colour
+   tokens, gradients, radii, shadows, glass utilities and the motion set.
+   Everything below is additive — existing classes keep working.
+   ========================================================================== */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-forest-deep: var(--forest-deep);
+  --color-forest: var(--forest);
+  --color-emerald: var(--emerald);
+  --color-leaf: var(--leaf);
+  --color-lime: var(--lime);
+  --color-ivory: var(--ivory);
+  --color-on-image: var(--on-image);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+  --font-sans: "Manrope", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+  --shadow-soft: var(--shadow-soft);
+  --shadow-card: var(--shadow-card);
+}
+
+:root {
+  --radius: 1.25rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0.018 155);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.018 155);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.018 155);
+  --primary: oklch(0.28 0.055 162);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.975 0.012 120);
+  --secondary-foreground: oklch(0.28 0.055 162);
+  --muted: oklch(0.97 0.006 140);
+  --muted-foreground: oklch(0.47 0.025 155);
+  --accent: oklch(0.91 0.16 125);
+  --accent-foreground: oklch(0.24 0.05 162);
+  --destructive: oklch(0.56 0.2 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0.012 145);
+  --input: oklch(0.88 0.016 145);
+  --ring: oklch(0.55 0.13 150);
+  --forest-deep: oklch(0.26 0.05 162);
+  --forest: oklch(0.31 0.05 162);
+  --emerald: oklch(0.53 0.13 150);
+  --leaf: oklch(0.75 0.12 128);
+  --lime: oklch(0.91 0.16 125);
+  --ivory: oklch(0.99 0.008 95);
+  --on-image: oklch(1 0 0);
+  --glass: oklch(1 0 0 / 0.42);
+  --glass-strong: oklch(1 0 0 / 0.72);
+  --glass-border: oklch(1 0 0 / 0.62);
+  --shadow-soft: 0 18px 50px -24px oklch(0.26 0.05 162 / 0.42);
+  --shadow-card: 0 34px 70px -34px oklch(0.2 0.04 162 / 0.62);
+  --gradient-forest: linear-gradient(180deg, oklch(0.38 0.08 158), var(--forest-deep) 62%, oklch(0.2 0.04 162));
+  --gradient-orb: radial-gradient(circle at 32% 28%, oklch(0.98 0.08 125), var(--lime) 18%, oklch(0.7 0.12 190) 42%, var(--emerald) 62%, var(--forest-deep));
+  --chart-1: var(--emerald);
+  --chart-2: var(--leaf);
+  --chart-3: var(--forest);
+  --chart-4: var(--lime);
+  --chart-5: var(--forest-deep);
+}
+
+@utility glass-nav {
+  background: linear-gradient(135deg, var(--glass-strong), var(--glass));
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.75), var(--shadow-soft);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+@utility shiny-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--gradient-forest);
+  color: var(--primary-foreground);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.3), inset 0 -2px 4px oklch(0 0 0 / 0.2), 0 14px 26px -16px var(--forest-deep);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -40% auto -40% -60%;
+    width: 38%;
+    z-index: -1;
+    background: linear-gradient(100deg, transparent, oklch(1 0 0 / 0.32), transparent);
+    transform: skewX(-18deg);
+    animation: shine 4.8s ease-in-out infinite;
+  }
+}
+
+@utility glass-secondary {
+  background: var(--glass);
+  color: var(--foreground);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Metallic-gold glossy action — used sparingly for the single highest-value CTA. */
+@utility shiny-gold {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--kr-gradient-gold);
+  color: #3a2c07;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.55), inset 0 -2px 4px oklch(0 0 0 / 0.18),
+    0 14px 26px -16px oklch(0.5 0.09 90 / 0.7);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -40% auto -40% -60%;
+    width: 38%;
+    z-index: -1;
+    background: linear-gradient(100deg, transparent, oklch(1 0 0 / 0.45), transparent);
+    transform: skewX(-18deg);
+    animation: shine 5.6s ease-in-out infinite;
+  }
+}
+
+@utility text-shadow-hero {
+  text-shadow: 0 2px 30px oklch(0.22 0.05 162 / 0.36);
+}
+
+@utility preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@utility bg-orb {
+  background: var(--gradient-orb);
+}
+
+@keyframes shine {
+  0%,
+  55% {
+    left: -60%;
+  }
+  85%,
+  100% {
+    left: 130%;
+  }
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translate3d(-3%, 0, 0);
+  }
+  50% {
+    transform: translate3d(3%, -1.5%, 0);
+  }
+  to {
+    transform: translate3d(-3%, 0, 0);
+  }
+}
+
+@keyframes orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes scroll-dot {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.cloud-drift {
+  animation: cloud-drift var(--drift, 26s) ease-in-out infinite;
+  will-change: transform;
+}
+
+/* ==========================================================================
+   CINEMATIC HERO — flying birds
+   Lightweight animated SVG silhouettes driven purely by CSS transforms
+   (translate + scaleY), so the flock stays on the compositor and pauses
+   automatically whenever the hero leaves the viewport.
+   ========================================================================== */
+.kr-bird {
+  left: 0;
+  animation-name: kr-bird-cross;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.kr-bird__arc {
+  animation-name: kr-bird-arc;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.kr-bird__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.kr-bird__wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: kr-bird-flap;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+/* A slower, shallower beat so some birds mostly glide between wing movements. */
+.kr-bird__wings--glide {
+  animation-name: kr-bird-glide;
+}
+
+@keyframes kr-bird-cross {
+  from {
+    transform: translate3d(-16vw, 0, 0);
+  }
+  to {
+    transform: translate3d(116vw, 0, 0);
+  }
+}
+
+@keyframes kr-bird-arc {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -1.6vh, 0);
+  }
+}
+
+@keyframes kr-bird-flap {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.3);
+  }
+}
+
+@keyframes kr-bird-glide {
+  0%,
+  100% {
+    transform: scaleY(0.92);
+  }
+  50% {
+    transform: scaleY(0.6);
+  }
+}
+
+/* Pause every CSS-driven hero animation while the hero is off-screen. */
+.kr-hero--paused .cloud-drift,
+.kr-hero--paused .kr-bird,
+.kr-hero--paused .kr-bird__arc,
+.kr-hero--paused .kr-bird__wings {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud-drift,
+  .kr-bird,
+  .kr-bird__arc,
+  .kr-bird__wings {
+    animation: none !important;
+  }
+  /* Frozen mid-path the flock has no motion to read, so it is hidden entirely. */
+  .kr-birds {
+    display: none;
+  }
+}
+
+.orb-spin {
+  animation: orb-spin 7s linear infinite;
+}
+
+.breathe {
+  animation: breathe 4.5s ease-in-out infinite;
+}
+
+.scroll-dot {
+  animation: scroll-dot 1.8s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   KRISHAK — premium bullock cart (bailgadi) brand emblem
+   ========================================================================== */
+.kr-logo {
+  display: inline-flex;
+  line-height: 0;
+  transform-style: preserve-3d;
+}
+
+.kr-logo > svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Metallic shine sweep — glides across the emblem roughly every 5 seconds. */
+.kr-logo__shine {
+  animation: kr-logo-shine 5.2s cubic-bezier(0.4, 0, 0.2, 1) 1.5s infinite;
+  will-change: transform;
+}
+
+@keyframes kr-logo-shine {
+  0% {
+    transform: translateX(-74px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.95;
+  }
+  44% {
+    opacity: 0.95;
+  }
+  60% {
+    transform: translateX(126px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(126px);
+    opacity: 0;
+  }
+}
+
+/* Rapid, reactive sweep when the emblem is hovered. */
+@keyframes kr-logo-shine-hover {
+  0% {
+    transform: translateX(-74px);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateX(126px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(126px);
+    opacity: 0;
+  }
+}
+
+.kr-logo:hover .kr-logo__shine {
+  animation: kr-logo-shine-hover 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0s infinite;
+}
+
+/* Controlled emerald illumination + reactive cart wheel turn on hover. */
+.kr-logo__glow {
+  opacity: 0;
+  transition: opacity 0.45s var(--kr-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.kr-logo:hover .kr-logo__glow {
+  opacity: 1;
+}
+
+.kr-logo__wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 1.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kr-logo:hover .kr-logo__wheel {
+  transform: rotate(150deg);
+}
+
+.kr-logo:hover > svg {
+  filter: drop-shadow(0 4px 15px rgba(0, 143, 88, 0.35));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-logo__shine,
+  .kr-logo:hover .kr-logo__shine {
+    animation: none;
+    opacity: 0;
+  }
+  .kr-logo__glow {
+    transition: none;
+  }
+  .kr-logo__wheel,
+  .kr-logo:hover .kr-logo__wheel {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Premium wordmark — solid forest ink with a subtle metallic band that glints. */
+.kr-wordmark {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background-image: linear-gradient(
+    104deg,
+    #082e20 0%,
+    #0c5138 36%,
+    #8a6a1e 46%,
+    #f5e3a1 50%,
+    #8a6a1e 54%,
+    #0c5138 64%,
+    #082e20 100%
+  );
+  background-size: 240% 100%;
+  background-position: 118% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kr-wordmark-glint 9s ease-in-out 2.2s infinite;
+}
+
+.kr-wordmark--light {
+  background-image: linear-gradient(
+    104deg,
+    #f5e3a1 0%,
+    #ffffff 40%,
+    #d4af37 50%,
+    #ffffff 60%,
+    #f5e3a1 100%
+  );
+}
+
+@keyframes kr-wordmark-glint {
+  0%,
+  100% {
+    background-position: 118% 0;
+  }
+  50% {
+    background-position: -18% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-wordmark,
+  .kr-wordmark--light {
+    animation: none;
+    background-image: none;
+    background-position: 0 0;
+  }
+  .kr-wordmark {
+    color: #082e20;
+    -webkit-text-fill-color: #082e20;
+  }
+  .kr-wordmark--light {
+    color: #f5f7f2;
+    -webkit-text-fill-color: #f5f7f2;
+  }
+}
+
+@layer base {
+  :root {
+    --krishak-forest: #103c2d;
+    --krishak-emerald: #16834a;
+    --krishak-fresh: #91bd65;
+    --krishak-lime: #c7f17b;
+    --krishak-ivory: #f5f7f2;
+    --krishak-gold: #c08b57;
+    --krishak-ink: #111a15;
+
+    /* Motion tokens */
+    --kr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --kr-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --kr-press: 190ms;
+    --kr-sheen: 880ms;
+
+    /* ------------------------------------------------------------------
+       PHASE 1 — OFFICIAL INTERNAL DESIGN SYSTEM PALETTE
+       The premium agricultural intelligence palette from the redesign
+       specification. These are the canonical tokens for every internal
+       (authenticated) surface. The legacy --krishak-* tokens above are
+       kept for the untouched Lovable homepage / auth screens.
+       ------------------------------------------------------------------ */
+    --kr-royal-forest: #062d23;
+    --kr-deep-emerald: #087f5b;
+    --kr-fresh-lime: #c6f36b;
+    --kr-metallic-gold: #d4af37;
+    --kr-warm-ivory: #f5f6f0;
+    --kr-pure-white: #ffffff;
+    --kr-premium-ink: #101d17;
+    --kr-secondary-text: #52635a;
+    --kr-soft-border: #dce5db;
+
+    /* Meaningful disaster risk colours — preserved, never themed green. */
+    --kr-risk-high: #dc2626;
+    --kr-risk-moderate: #f59e0b;
+    --kr-risk-low: #16a34a;
+    --kr-risk-unknown: #94a3b8;
+
+    /* Surfaces, elevation and glass for the internal shell. */
+    --kr-surface: #ffffff;
+    --kr-surface-ivory: #f5f6f0;
+    --kr-surface-sunken: #eef1ea;
+    --kr-shadow-sm: 0 1px 2px rgba(16, 29, 23, 0.06), 0 6px 16px -12px rgba(16, 29, 23, 0.22);
+    --kr-shadow-md: 0 12px 30px -18px rgba(6, 45, 35, 0.34);
+    --kr-shadow-lg: 0 34px 70px -34px rgba(6, 45, 35, 0.5);
+    --kr-shadow-gold: 0 10px 30px -14px rgba(212, 175, 55, 0.5);
+
+    /* Premium gradients */
+    --kr-gradient-emerald: linear-gradient(150deg, #0a6a4c 0%, var(--kr-deep-emerald) 42%, #04513a 100%);
+    --kr-gradient-forest: linear-gradient(180deg, #0a4433 0%, var(--kr-royal-forest) 68%, #03201a 100%);
+    --kr-gradient-gold: linear-gradient(100deg, #f6e3a3 0%, var(--kr-metallic-gold) 46%, #8a6a1e 100%);
+    --kr-gradient-lime: linear-gradient(120deg, var(--kr-fresh-lime), #8fd94f);
+
+    /* Typography families */
+    --kr-font-display: 'Manrope', 'Noto Sans Devanagari', system-ui, sans-serif;
+    --kr-font-body: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+    --kr-font-numeric: 'DM Sans', 'JetBrains Mono', ui-sans-serif, system-ui, sans-serif;
+    --kr-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Spacing rhythm for the internal shell */
+    --kr-shell-sidebar: 17rem;
+    --kr-shell-sidebar-collapsed: 4.75rem;
+    --kr-shell-topbar: 4rem;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    background-color: #f5f7f2;
+    color: #111a15;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Editorial display typography for every headline */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    font-family: 'Manrope', 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+    font-feature-settings: 'ss01' 1, 'cv01' 1;
+    letter-spacing: -0.018em;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.font-display {
+  font-family: 'Manrope', 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: -0.018em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   UNIVERSAL PREMIUM BUTTON — shine sweep + tactile press
+   Applied to every enabled <button>; disabled buttons keep native behaviour.
+   ========================================================================== */
+
+button:not([disabled]) {
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--kr-press) var(--kr-ease),
+    box-shadow 240ms var(--kr-ease),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    color 200ms ease,
+    filter 240ms ease;
+}
+
+/* Traveling light sweep (clipped by the button's own border-radius) */
+button:not([disabled])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-image: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(199,241,123, 0.28) 46%,
+    rgba(255, 255, 255, 0.55) 51%,
+    rgba(22,131,74, 0.16) 56%,
+    transparent 62%
+  );
+  background-size: 300% 100%;
+  background-repeat: no-repeat;
+  background-position: 165% 0;
+  pointer-events: none;
+  transition: background-position var(--kr-sheen) var(--kr-ease);
+}
+
+/* Crisp tactile press on click / tap */
+button:not([disabled]):active {
+  transform: scale(0.965) translateY(1.5px);
+}
+
+button:not([disabled]):focus-visible {
+  outline: 2px solid #16834a;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:not([disabled]):hover {
+    transform: translateY(-1.5px);
+  }
+
+  /* Soft lift-glow only for buttons that carry a surface (skip bare text links) */
+  button:not([disabled])[class*="bg-"]:hover {
+    box-shadow: 0 10px 24px -14px rgba(16,60,45, 0.55);
+  }
+
+  button:not([disabled]):hover::after,
+  button:not([disabled]):focus-visible::after {
+    background-position: -160% 0;
+  }
+
+  button:not([disabled]):hover:active {
+    transform: scale(0.965) translateY(1.5px);
+    box-shadow: 0 4px 10px -8px rgba(16,60,45, 0.5);
+  }
+}
+
+/* Cool icon spring inside buttons — rotate + scale on hover, pop on press */
+@media (hover: hover) and (pointer: fine) {
+  button:not([disabled]) > svg,
+  button:not([disabled]) > span > svg,
+  button:not([disabled]) > div > svg {
+    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 260ms var(--kr-ease);
+    will-change: transform;
+  }
+
+  button:not([disabled]):hover > svg,
+  button:not([disabled]):hover > span > svg,
+  button:not([disabled]):hover > div > svg {
+    transform: scale(1.18) rotate(-7deg);
+    filter: drop-shadow(0 2px 4px rgba(22,131,74, 0.35));
+  }
+}
+
+button:not([disabled]):active > svg,
+button:not([disabled]):active > span > svg,
+button:not([disabled]):active > div > svg {
+  animation: kr-icon-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes kr-icon-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.25) rotate(6deg); }
+  100% { transform: scale(1); }
+}
+
+/* Touch devices: run the sweep on tap since hover does not exist */
+@media (hover: none) {
+  button:not([disabled]):active::after {
+    background-position: -160% 0;
+    transition-duration: 520ms;
+  }
+}
+
+/* Primary CTAs (.btn-shine) also fire one automatic sheen after mount */
+.btn-shine::after {
+  animation: kr-auto-sheen 1500ms var(--kr-ease) 260ms 1 backwards;
+}
+
+@keyframes kr-auto-sheen {
+  0% {
+    background-position: 165% 0;
+  }
+  70% {
+    background-position: -160% 0;
+  }
+  100% {
+    background-position: -160% 0;
+  }
+}
+
+/* ==========================================================================
+   SCROLL REVEAL SYSTEM
+   Sections rise + fade into view as they scroll in. The global observer in
+   App.tsx adds `.kr-reveal` (hidden) and `.kr-in` (revealed) — so content
+   stays fully visible even when JavaScript is unavailable.
+   ========================================================================== */
+
+@keyframes kr-rise {
+  from {
+    transform: translateY(16px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.kr-reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 700ms var(--kr-ease),
+    transform 700ms var(--kr-ease);
+  will-change: opacity, transform;
+}
+
+.kr-reveal.kr-in {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Modal / overlay panel entrance */
+.kr-panel-in {
+  animation: kr-rise 320ms var(--kr-ease) backwards;
+}
+
+/* Never hide content for reduced-motion users */
+@media (prefers-reduced-motion: reduce) {
+  .kr-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   CARD MICRO-INTERACTIONS
+   ========================================================================== */
+
+main :is(div, section, article)[class*="rounded-2xl"][class*="bg-white"]:not(:has(.leaflet-container)),
+main :is(div, section, article)[class*="rounded-3xl"][class*="bg-white"]:not(:has(.leaflet-container)) {
+  transition:
+    transform 340ms var(--kr-ease),
+    box-shadow 340ms var(--kr-ease),
+    border-color 340ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  main :is(div, section, article)[class*="rounded-2xl"][class*="bg-white"]:not(:has(.leaflet-container)):hover,
+  main :is(div, section, article)[class*="rounded-3xl"][class*="bg-white"]:not(:has(.leaflet-container)):hover {
+    transform: translateY(-3px);
+    border-color: rgba(22,131,74, 0.28);
+    box-shadow: 0 18px 38px -24px rgba(16,60,45, 0.5);
+  }
+}
+
+/* ==========================================================================
+   PROFILE AVATAR BUTTON — animated conic ring
+   ========================================================================== */
+
+.kr-avatar-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  isolation: isolate;
+}
+
+.kr-avatar-btn::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from 0deg,
+    #16834a,
+    #c7f17b,
+    #c08b57,
+    #91bd65,
+    #16834a
+  );
+  opacity: 0;
+  transition: opacity 300ms var(--kr-ease);
+  z-index: -1;
+  animation: kr-ring-spin 3.2s linear infinite;
+}
+
+@keyframes kr-ring-spin {
+  to { transform: rotate(360deg); }
+}
+
+.kr-avatar-btn:hover::before,
+.kr-avatar-btn:focus-visible::before {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.kr-avatar-btn:hover {
+    transform: translateY(-1px) scale(1.06);
+  }
+}
+
+/* ==========================================================================
+   SIRI-STYLE VOICE ASSISTANT ORB
+   Layered aurora: conic halo + counter-rotating blob + glass core + orbit dots
+   State colours are driven by CSS custom properties set inline from React.
+   ========================================================================== */
+
+.kr-siri-orb {
+  --orb-c1: #16834a;
+  --orb-c2: #91bd65;
+  --orb-c3: #c7f17b;
+  --orb-spin: 10s;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  isolation: isolate;
+}
+
+/* Rotating conic aurora halo */
+.kr-siri-halo {
+  position: absolute;
+  inset: -22%;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    var(--orb-c1),
+    var(--orb-c2),
+    var(--orb-c3),
+    var(--orb-c2),
+    var(--orb-c1)
+  );
+  filter: blur(10px);
+  opacity: 0.8;
+  z-index: -2;
+  animation: kr-siri-spin var(--orb-spin) linear infinite;
+}
+
+/* Counter-rotating soft light blob */
+.kr-siri-blob {
+  position: absolute;
+  inset: -8%;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 30% 26%, var(--orb-c3), transparent 55%),
+    radial-gradient(circle at 72% 76%, var(--orb-c2), transparent 58%);
+  filter: blur(7px);
+  z-index: -1;
+  animation: kr-siri-spin-rev calc(var(--orb-spin) * 1.5) linear infinite;
+}
+
+/* Glassmorphic core */
+.kr-siri-core {
+  position: relative;
+  border-radius: 9999px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(150deg, #0b2c1e 0%, #082018 45%, #04120b 100%);
+  border: 1px solid color-mix(in srgb, var(--orb-c3) 70%, transparent);
+  box-shadow:
+    inset 0 1px 8px rgba(255, 255, 255, 0.2),
+    0 12px 28px -12px rgba(0, 0, 0, 0.6);
+}
+
+/* Slow internal light sweep across the glass */
+.kr-siri-core::after {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(
+    from 90deg,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.4) 42deg,
+    transparent 92deg
+  );
+  opacity: 0.5;
+  animation: kr-siri-spin calc(var(--orb-spin) * 0.5) linear infinite;
+}
+
+/* Orbiting spark dots */
+.kr-siri-orbit {
+  position: absolute;
+  inset: -8%;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: kr-siri-spin calc(var(--orb-spin) * 0.55) linear infinite;
+}
+
+.kr-siri-orbit::before,
+.kr-siri-orbit::after {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--orb-c3);
+  box-shadow: 0 0 10px var(--orb-c3);
+}
+
+.kr-siri-orbit::before {
+  top: -2px;
+  left: 50%;
+}
+
+.kr-siri-orbit::after {
+  bottom: -2px;
+  left: 50%;
+}
+
+/* Emitting pulse rings (shown while listening / speaking) */
+.kr-siri-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--orb-c3);
+  pointer-events: none;
+  animation: kr-siri-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes kr-siri-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kr-siri-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes kr-siri-ping {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Blue flame aura — cool blue/cyan energy licking upward around the orb */
+.kr-siri-flame {
+  position: absolute;
+  inset: -36% -24% -44% -24%;
+  border-radius: 48% 52% 46% 54% / 62% 58% 42% 38%;
+  background:
+    radial-gradient(circle at 50% 80%, rgba(56, 189, 248, 0.55), rgba(37, 99, 235, 0) 62%),
+    radial-gradient(circle at 30% 64%, rgba(34, 211, 238, 0.45), rgba(37, 99, 235, 0) 60%),
+    radial-gradient(circle at 72% 60%, rgba(96, 165, 250, 0.4), rgba(56, 189, 248, 0) 62%);
+  filter: blur(9px);
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: -3;
+  transform-origin: 50% 88%;
+  animation: kr-flame-rise 2.8s ease-in-out infinite alternate,
+    kr-flame-sway 5.4s ease-in-out infinite;
+}
+
+.kr-siri-flame::before,
+.kr-siri-flame::after {
+  content: '';
+  position: absolute;
+  inset: 12% 18% 6% 18%;
+  border-radius: 50% 50% 44% 56% / 68% 66% 34% 32%;
+  background: radial-gradient(circle at 50% 84%, rgba(125, 211, 252, 0.68), rgba(37, 99, 235, 0) 66%);
+  filter: blur(11px);
+  mix-blend-mode: screen;
+}
+
+.kr-siri-flame::before {
+  opacity: 0.75;
+  animation: kr-flame-rise 2.1s ease-in-out infinite alternate-reverse;
+}
+
+.kr-siri-flame::after {
+  inset: 20% 26% 2% 26%;
+  opacity: 0.6;
+  animation: kr-flame-rise 3.4s ease-in-out infinite alternate;
+}
+
+/* A brighter, faster flame while the assistant listens or speaks */
+.kr-siri-flame--active {
+  opacity: 1;
+  animation-duration: 1.5s, 3.2s;
+}
+
+@keyframes kr-flame-rise {
+  0% {
+    transform: translateY(7%) scale(0.94, 0.9);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-9%) scale(0.96, 1.14);
+    opacity: 0.95;
+  }
+}
+
+@keyframes kr-flame-sway {
+  0%,
+  100% {
+    border-radius: 48% 52% 46% 54% / 62% 58% 42% 38%;
+  }
+  50% {
+    border-radius: 54% 46% 52% 48% / 58% 64% 36% 42%;
+  }
+}
+
+/* ==========================================================================
+   AUTH SCREEN — cinematic hero, aurora, gradient wordmark
+   ========================================================================== */
+
+.kr-auth-aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+@keyframes kr-float-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(34px, -26px, 0) scale(1.14);
+  }
+}
+
+@keyframes kr-float-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-30px, 28px, 0) scale(0.9);
+  }
+}
+
+.kr-float-a {
+  animation: kr-float-a 15s ease-in-out infinite;
+}
+
+.kr-float-b {
+  animation: kr-float-b 19s ease-in-out infinite;
+}
+
+.kr-gradient-text {
+  background: linear-gradient(100deg, #c7f17b, #f5f7f2, #c08b57, #c7f17b);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kr-gradient-pan 8s linear infinite;
+}
+
+@keyframes kr-gradient-pan {
+  to {
+    background-position: 220% 0;
+  }
+}
+
+.kr-grid-overlay {
+  background-image:
+    linear-gradient(rgba(199,241,123, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(199,241,123, 0.09) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: radial-gradient(circle at 50% 42%, #000, transparent 76%);
+  mask-image: radial-gradient(circle at 50% 42%, #000, transparent 76%);
+}
+
+/* Frosted form card with a slow gradient edge */
+.kr-auth-card {
+  position: relative;
+  border-radius: 1.75rem;
+  background: #ffffff;
+  box-shadow:
+    0 34px 64px -34px rgba(16,60,45, 0.5),
+    0 2px 6px -2px rgba(16,60,45, 0.14);
+}
+
+.kr-auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    135deg,
+    rgba(22,131,74, 0.6),
+    rgba(199,241,123, 0.35) 40%,
+    rgba(192,139,87, 0.45) 70%,
+    rgba(22,131,74, 0.5)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Refined text field */
+.kr-input {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid rgba(16,60,45, 0.2);
+  background: rgba(245,247,242, 0.65);
+  padding: 0.7rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #103c2d;
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+.kr-input::placeholder {
+  color: rgba(17,26,21, 0.42);
+  font-weight: 400;
+}
+
+.kr-input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: rgba(22,131,74, 0.7);
+  box-shadow: 0 0 0 4px rgba(22,131,74, 0.14);
+}
+
+/* ==========================================================================
+   HEADER NAV LINK — animated underline
+   ========================================================================== */
+
+.kr-nav-link {
+  position: relative;
+}
+
+.kr-nav-link::before {
+  content: '';
+  position: absolute;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: 0.25rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #16834a, #c7f17b);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 320ms var(--kr-ease);
+}
+
+.kr-nav-link:hover::before,
+.kr-nav-link[data-active='true']::before {
+  transform: scaleX(1);
+}
+
+/* Text links convey state through the underline, so suppress the generic lift */
+button.kr-nav-link:hover {
+  transform: none;
+}
+
+/* ==========================================================================
+   MOBILE BOTTOM TAB BAR — professional active indicator
+   ========================================================================== */
+
+.kr-tabbar {
+  height: calc(4rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* The bar itself should not lift; only the icon reacts */
+button.kr-tab:hover {
+  transform: none;
+}
+
+.kr-tab-icon {
+  transition:
+    transform 280ms var(--kr-ease),
+    background-color 220ms var(--kr-ease);
+  will-change: transform;
+}
+
+.kr-tab[data-active='true'] .kr-tab-icon {
+  background-color: color-mix(in srgb, #16834a 12%, transparent);
+  transform: translateY(-1px) scale(1.06);
+}
+
+/* Sliding top accent that marks the active tab.
+   Uses ::before because a global shine sweep owns button::after. */
+.kr-tab::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 26px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, #16834a, #c7f17b);
+  transform: translateX(-50%) scaleX(0);
+  transform-origin: center;
+  transition: transform 300ms var(--kr-ease);
+  z-index: 1;
+}
+
+.kr-tab[data-active='true']::before {
+  transform: translateX(-50%) scaleX(1);
+}
+
+/* High contrast mode helper */
+html.high-contrast body {
+  background-color: #FFFFFF;
+  color: #04100a;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:not([disabled]):active {
+    transform: none;
+  }
+
+  button:not([disabled]):hover {
+    transform: none;
+  }
+}
+
+/* Ensure Leaflet map tiles & controls layer cleanly beneath modals and voice drawer */
+.leaflet-container {
+  z-index: 1;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ==========================================================================
+   DISASTER INTELLIGENCE — premium map chrome (Phase 14)
+   ========================================================================== */
+
+/* Floating glass controls that sit over the Leaflet canvas. */
+.kr-glass {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(16,60,45, 0.12);
+  box-shadow: 0 8px 24px -12px rgba(16,60,45, 0.35);
+}
+
+.kr-glass button[data-active='true'] {
+  background: rgba(199,241,123, 0.35);
+}
+
+/* Restrained pulse ring for high-risk affected farms. */
+.kr-pulse-marker {
+  background: transparent;
+  border: none;
+}
+
+.kr-pulse-ring {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  border: 3px solid #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+  animation: kr-pulse 2.4s var(--kr-ease) infinite;
+}
+
+@keyframes kr-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.95;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-pulse-ring {
+    animation: none;
+    opacity: 0.9;
+  }
+}
+
+/* Leaflet popups inherit the KRISHAK type scale. */
+.leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #111a15;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+}
+
+/* ==========================================================================
+   PREMIUM POLISH — airy editorial finish
+   Calm, light, animated feel inspired by modern nature-editorial sites.
+   ========================================================================== */
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Quiet, refined scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(16,60,45, 0.22) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(16,60,45, 0.2);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(16,60,45, 0.34);
+  background-clip: content-box;
+}
+
+/* Airy page canvas — a whisper of sage + sand light behind everything */
+.kr-app-canvas {
+  background-color: #f5f7f2;
+  background-image:
+    radial-gradient(130% 62% at 50% -12%, rgba(199,241,123, 0.34), transparent 62%),
+    radial-gradient(85% 46% at 102% 0%, rgba(192, 139, 87, 0.1), transparent 56%);
+  background-attachment: fixed;
+}
+
+/* Editorial rhythm: slightly larger, calmer display headings */
+.font-display {
+  letter-spacing: -0.025em;
+}
+
+/* Module page titles — every view opens with an airy, oversized headline
+   so the reference's editorial hierarchy carries across all features. */
+main .kr-module-root h1 {
+  font-size: clamp(1.5rem, 1.05rem + 1.55vw, 2.05rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+/* Gentle hero entrance for entry screens */
+@keyframes kr-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.kr-hero-in {
+  animation: kr-hero-in 900ms var(--kr-ease) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* ==========================================================================
+   PHASE 1 — PREMIUM INTERNAL DESIGN SYSTEM
+   Typography scale, surfaces, glass, bento layout, sidebar chrome and the
+   motion primitives shared by every redesigned internal screen.
+   Additive only: the Lovable homepage + auth screens keep their styling.
+   ========================================================================== */
+
+/* ---------- Typography scale (responsive clamp) ---------- */
+.kr-display,
+.kr-font-display {
+  font-family: var(--kr-font-display);
+  letter-spacing: -0.028em;
+}
+
+.kr-display {
+  font-size: clamp(1.6rem, 1.05rem + 2vw, 2.6rem);
+  line-height: 1.06;
+  font-weight: 800;
+  color: var(--kr-premium-ink);
+  text-wrap: balance;
+}
+
+.kr-h1 {
+  font-family: var(--kr-font-display);
+  font-size: clamp(1.35rem, 1.05rem + 1.2vw, 1.9rem);
+  line-height: 1.14;
+  letter-spacing: -0.026em;
+  font-weight: 800;
+  color: var(--kr-premium-ink);
+  text-wrap: balance;
+}
+
+.kr-h2 {
+  font-family: var(--kr-font-display);
+  font-size: clamp(1.1rem, 0.95rem + 0.7vw, 1.4rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--kr-premium-ink);
+}
+
+.kr-h3 {
+  font-family: var(--kr-font-display);
+  font-size: clamp(0.98rem, 0.9rem + 0.35vw, 1.1rem);
+  line-height: 1.28;
+  letter-spacing: -0.014em;
+  font-weight: 700;
+  color: var(--kr-premium-ink);
+}
+
+.kr-eyebrow {
+  font-family: var(--kr-font-body);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--kr-secondary-text);
+}
+
+.kr-lead {
+  font-size: clamp(0.9rem, 0.86rem + 0.3vw, 1.02rem);
+  line-height: 1.6;
+  color: var(--kr-secondary-text);
+}
+
+.kr-body {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--kr-secondary-text);
+}
+
+.kr-caption {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--kr-secondary-text);
+}
+
+.kr-label {
+  font-family: var(--kr-font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--kr-secondary-text);
+}
+
+/* DM Sans tabular figures for all numerical data. */
+.kr-num {
+  font-family: var(--kr-font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'cv01' 1;
+  letter-spacing: -0.01em;
+}
+
+.kr-num-lg {
+  font-family: var(--kr-font-numeric);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--kr-premium-ink);
+}
+
+/* ---------- Surfaces ---------- */
+.kr-surface {
+  background: var(--kr-surface);
+  border: 1px solid var(--kr-soft-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--kr-shadow-sm);
+}
+
+.kr-surface-ivory {
+  background: var(--kr-surface-ivory);
+  border: 1px solid var(--kr-soft-border);
+  border-radius: 1.5rem;
+}
+
+/* PremiumCard — the canonical internal content card. */
+.kr-card {
+  position: relative;
+  background: var(--kr-surface);
+  border: 1px solid var(--kr-soft-border);
+  border-radius: 1.5rem;
+  box-shadow: var(--kr-shadow-sm);
+  transition:
+    transform 420ms var(--kr-ease),
+    box-shadow 420ms var(--kr-ease),
+    border-color 320ms ease;
+  overflow: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kr-card--interactive:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--kr-deep-emerald) 30%, var(--kr-soft-border));
+    box-shadow: var(--kr-shadow-md);
+  }
+}
+
+.kr-card--emerald {
+  background: var(--kr-gradient-emerald);
+  border-color: transparent;
+  color: #fff;
+}
+
+.kr-card--forest {
+  background: var(--kr-gradient-forest);
+  border-color: transparent;
+  color: #fff;
+}
+
+/* Subtle gold hairline used sparingly for premium accents. */
+.kr-hairline-gold {
+  position: relative;
+}
+.kr-hairline-gold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.7), transparent 42%, rgba(212, 175, 55, 0.35));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* GlassPanel — floating frosted surfaces over maps / imagery. */
+.kr-panel-glass {
+  background: color-mix(in srgb, var(--kr-pure-white) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kr-pure-white) 62%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    var(--kr-shadow-md);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-radius: 1.25rem;
+}
+
+.kr-panel-glass--dark {
+  background: color-mix(in srgb, var(--kr-royal-forest) 62%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* ---------- Bento grid ---------- */
+.kr-bento {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.kr-bento-item {
+  grid-column: span var(--kr-span, 12);
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .kr-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  .kr-bento-item {
+    grid-column: span 2;
+  }
+}
+
+/* ---------- Chips, pills, badges ---------- */
+.kr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid var(--kr-soft-border);
+  background: var(--kr-surface-ivory);
+  color: var(--kr-secondary-text);
+  white-space: nowrap;
+}
+
+.kr-chip--emerald {
+  background: color-mix(in srgb, var(--kr-deep-emerald) 12%, transparent);
+  border-color: color-mix(in srgb, var(--kr-deep-emerald) 28%, transparent);
+  color: #04513a;
+}
+
+.kr-chip--gold {
+  background: color-mix(in srgb, var(--kr-metallic-gold) 16%, transparent);
+  border-color: color-mix(in srgb, var(--kr-metallic-gold) 34%, transparent);
+  color: #7a5c14;
+}
+
+.kr-chip--lime {
+  background: color-mix(in srgb, var(--kr-fresh-lime) 28%, transparent);
+  border-color: color-mix(in srgb, var(--kr-fresh-lime) 46%, transparent);
+  color: #37551a;
+}
+
+/* Status dot used inside risk/status chips. */
+.kr-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  flex: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* ---------- Premium input ---------- */
+.kr-field {
+  width: 100%;
+  border-radius: 0.9rem;
+  border: 1px solid var(--kr-soft-border);
+  background: var(--kr-surface-ivory);
+  padding: 0.68rem 0.95rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--kr-premium-ink);
+  transition: border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
+}
+.kr-field::placeholder {
+  color: color-mix(in srgb, var(--kr-secondary-text) 70%, transparent);
+  font-weight: 400;
+}
+.kr-field:focus {
+  outline: none;
+  background: var(--kr-surface);
+  border-color: color-mix(in srgb, var(--kr-deep-emerald) 62%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--kr-deep-emerald) 14%, transparent);
+}
+
+/* ---------- Sidebar ---------- */
+.kr-sidebar {
+  background: color-mix(in srgb, var(--kr-warm-ivory) 92%, transparent);
+  border-right: 1px solid var(--kr-soft-border);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.kr-sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--kr-secondary-text);
+  transition: background-color 220ms var(--kr-ease), color 200ms ease, transform 260ms var(--kr-spring);
+}
+
+.kr-sidebar-item:hover {
+  background: color-mix(in srgb, var(--kr-deep-emerald) 8%, transparent);
+  color: var(--kr-premium-ink);
+}
+
+.kr-sidebar-item[data-active='true'] {
+  background: color-mix(in srgb, var(--kr-deep-emerald) 12%, transparent);
+  color: #04513a;
+}
+
+/* Sliding emerald indicator bar for the active sidebar item. */
+.kr-sidebar-item::before {
+  content: '';
+  position: absolute;
+  left: 0.15rem;
+  top: 50%;
+  width: 3px;
+  height: 55%;
+  border-radius: 9999px;
+  background: var(--kr-gradient-lime);
+  transform: translateY(-50%) scaleY(0);
+  transform-origin: center;
+  transition: transform 320ms var(--kr-spring);
+}
+.kr-sidebar-item[data-active='true']::before {
+  transform: translateY(-50%) scaleY(1);
+}
+
+/* ---------- Premium stat tile ---------- */
+.kr-stat {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--kr-soft-border);
+  background: var(--kr-surface);
+  padding: 1rem 1.05rem;
+  overflow: hidden;
+}
+.kr-stat::after {
+  content: '';
+  position: absolute;
+  right: -30%;
+  top: -60%;
+  width: 70%;
+  height: 160%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--kr-fresh-lime) 34%, transparent), transparent 68%);
+  pointer-events: none;
+}
+
+/* ---------- Loading skeleton ---------- */
+.kr-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--kr-surface-sunken);
+  border-radius: 0.75rem;
+}
+.kr-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.7) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: kr-shimmer 1.5s var(--kr-ease) infinite;
+}
+
+@keyframes kr-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* ---------- Motion primitives (transform / clip based — no fades) ---------- */
+@keyframes kr-mask-up {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(18px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0);
+  }
+}
+
+.kr-mask-up {
+  animation: kr-mask-up 640ms var(--kr-ease) both;
+}
+
+@keyframes kr-rise-in {
+  from {
+    transform: translateY(22px) scale(0.985);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kr-rise-in {
+  animation: kr-rise-in 560ms var(--kr-ease) both;
+}
+
+@keyframes kr-slide-right {
+  from {
+    transform: translateX(-16px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.kr-slide-right {
+  animation: kr-slide-right 520ms var(--kr-ease) both;
+}
+
+/* Staggered children — elements move into place, never fade from zero. */
+.kr-stagger > * {
+  animation: kr-rise-in 560ms var(--kr-ease) both;
+}
+.kr-stagger > *:nth-child(1) { animation-delay: 40ms; }
+.kr-stagger > *:nth-child(2) { animation-delay: 100ms; }
+.kr-stagger > *:nth-child(3) { animation-delay: 160ms; }
+.kr-stagger > *:nth-child(4) { animation-delay: 220ms; }
+.kr-stagger > *:nth-child(5) { animation-delay: 280ms; }
+.kr-stagger > *:nth-child(6) { animation-delay: 340ms; }
+.kr-stagger > *:nth-child(7) { animation-delay: 400ms; }
+.kr-stagger > *:nth-child(8) { animation-delay: 460ms; }
+
+@keyframes kr-breathe-soft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+.kr-breathe-soft {
+  animation: kr-breathe-soft 5.5s ease-in-out infinite;
+}
+
+@keyframes kr-float-soft {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+.kr-float-soft {
+  animation: kr-float-soft 7s ease-in-out infinite;
+}
+
+@keyframes kr-sweep-x {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  60%, 100% { transform: translateX(320%) skewX(-18deg); }
+}
+
+/* Route / module transition — panel enters by sliding, never fading. */
+@keyframes kr-module-enter {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+.kr-module-enter {
+  animation: kr-module-enter 480ms var(--kr-ease) both;
+}
+
+/* Risk indicator pulse — restrained, only for genuinely high risk. */
+@keyframes kr-risk-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--kr-risk-high) 55%, transparent); }
+  60% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--kr-risk-high) 0%, transparent); }
+}
+.kr-risk-pulse {
+  animation: kr-risk-pulse 2.4s var(--kr-ease) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-mask-up,
+  .kr-rise-in,
+  .kr-slide-right,
+  .kr-stagger > *,
+  .kr-module-enter,
+  .kr-breathe-soft,
+  .kr-float-soft,
+  .kr-risk-pulse,
+  .kr-skeleton::after {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   PHASE 2 — APPLICATION SHELL
+   Content column offsets beside the fixed collapsible sidebar.
+   ========================================================================== */
+@media (min-width: 1024px) {
+  [data-shell-content] {
+    padding-left: var(--kr-shell-sidebar);
+    transition: padding-left 360ms var(--kr-ease);
+  }
+  [data-shell-content][data-collapsed='true'] {
+    padding-left: var(--kr-shell-sidebar-collapsed);
+  }
+}
+
+/* Guard against accidental horizontal overflow inside the shell. */
+[data-shell-content] {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   PHASE 3 — DASHBOARD ATMOSPHERE + EDITORIAL SURFACES
+   Condition-specific, GPU-friendly weather backgrounds (transform / opacity
+   only). Restrained on purpose — the homepage's cloud treatment is NOT
+   repeated inside data-critical internal screens.
+   ========================================================================== */
+.kr-wx {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #062d23;
+}
+.kr-wx__sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.kr-wx__fx {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.kr-wx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(130% 90% at 15% 0%, rgba(255, 255, 255, 0.1), transparent 55%);
+  animation: kr-wx-drift 22s ease-in-out infinite alternate;
+}
+@keyframes kr-wx-drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1.03); }
+  to { transform: translate3d(2%, 1%, 0) scale(1.08); }
+}
+@keyframes kr-sun-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.86; }
+  50% { transform: scale(1.09); opacity: 1; }
+}
+@keyframes kr-rain-fall {
+  from { transform: translate3d(0, -26%, 0); }
+  to { transform: translate3d(0, 26%, 0); }
+}
+@keyframes kr-cloud-drift {
+  from { transform: translate3d(-14%, 0, 0); }
+  to { transform: translate3d(16%, 0, 0); }
+}
+@keyframes kr-flash {
+  0%, 91%, 100% { opacity: 0; }
+  92% { opacity: 0.55; }
+  93% { opacity: 0.05; }
+  95% { opacity: 0.42; }
+  96.5% { opacity: 0; }
+}
+
+/* Sky gradients per condition */
+.kr-wx[data-wx='clear'] .kr-wx__sky { background: linear-gradient(155deg, #073a4d 0%, #0d6b7d 42%, #1f8f6a 78%, #d4af37 132%); }
+.kr-wx[data-wx='cloud'] .kr-wx__sky { background: linear-gradient(160deg, #0a2f2a 0%, #28414d 68%, #3d5a63 100%); }
+.kr-wx[data-wx='rain'] .kr-wx__sky { background: linear-gradient(160deg, #04211c 0%, #0a3b4a 62%, #12556b 100%); }
+.kr-wx[data-wx='storm'] .kr-wx__sky { background: linear-gradient(160deg, #061512 0%, #131a2e 58%, #2a2140 100%); }
+.kr-wx[data-wx='fog'] .kr-wx__sky { background: linear-gradient(160deg, #0a2a24 0%, #3c4b45 78%, #596b62 100%); }
+.kr-wx[data-wx='snow'] .kr-wx__sky { background: linear-gradient(160deg, #0b2a33 0%, #3f6f7d 74%, #cfe3e8 100%); }
+
+/* Clear — warm sun disc */
+.kr-wx[data-wx='clear'] .kr-wx__fx::before {
+  content: '';
+  position: absolute;
+  top: -16%;
+  right: -6%;
+  width: 58%;
+  height: 118%;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(212, 175, 55, 0.55), rgba(198, 243, 107, 0.18) 46%, transparent 70%);
+  filter: blur(7px);
+  animation: kr-sun-pulse 7s ease-in-out infinite;
+}
+/* Cloud — two drifting soft blobs */
+.kr-wx[data-wx='cloud'] .kr-wx__fx::before,
+.kr-wx[data-wx='cloud'] .kr-wx__fx::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.2), transparent 72%);
+  filter: blur(12px);
+}
+.kr-wx[data-wx='cloud'] .kr-wx__fx::before { top: -32%; left: -22%; width: 82%; height: 80%; animation: kr-cloud-drift 26s linear infinite; }
+.kr-wx[data-wx='cloud'] .kr-wx__fx::after { bottom: -40%; right: -18%; width: 68%; height: 72%; animation: kr-cloud-drift 34s linear infinite reverse; }
+/* Rain — diagonal streaks */
+.kr-wx[data-wx='rain'] .kr-wx__fx::before,
+.kr-wx[data-wx='storm'] .kr-wx__fx::before {
+  content: '';
+  position: absolute;
+  inset: -30% -12%;
+  background-image: repeating-linear-gradient(104deg, rgba(198, 243, 107, 0) 0 6px, rgba(198, 243, 107, 0.2) 6px 7px, rgba(198, 243, 107, 0) 7px 15px);
+  animation: kr-rain-fall 1.15s linear infinite;
+}
+/* Storm — lightning flash over the streaks */
+.kr-wx[data-wx='storm'] .kr-wx__fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.85);
+  opacity: 0;
+  animation: kr-flash 7.5s steps(1, end) infinite;
+}
+/* Fog — horizontal haze bands */
+.kr-wx[data-wx='fog'] .kr-wx__fx::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 12px, rgba(255, 255, 255, 0) 12px 42px);
+  animation: kr-cloud-drift 42s linear infinite;
+}
+/* Snow — sparse dots */
+.kr-wx[data-wx='snow'] .kr-wx__fx::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.62) 1px, transparent 1.7px);
+  background-size: 28px 34px;
+  animation: kr-rain-fall 6s linear infinite;
+}
+
+/* Editorial welcome hero — cinematic backdrop with parallax host */
+.kr-hero-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  isolation: isolate;
+}
+.kr-hero-frame__media {
+  position: absolute;
+  inset: -12% 0;
+  z-index: 0;
+  will-change: transform;
+}
+.kr-hero-frame__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.kr-hero-frame__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(105deg, rgba(6, 45, 35, 0.94) 0%, rgba(6, 45, 35, 0.82) 42%, rgba(6, 45, 35, 0.42) 100%);
+}
+.kr-hero-frame > .kr-hero-frame__body {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-wx::before,
+  .kr-wx__fx::before,
+  .kr-wx__fx::after,
+  .kr-hero-frame__media {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   PHASES 6-7 — CROP INTELLIGENCE + CROP CARE AI
+   A finite fit meter for real recommendation scores, and a scanning overlay
+   that only ever mounts while a crop-care request is actually in flight, so
+   it can never imply that interpretation finished early.
+   ========================================================================== */
+
+.kr-meter {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--kr-deep-emerald) 14%, transparent);
+}
+.kr-meter__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--kr-deep-emerald), var(--kr-fresh-lime));
+  transform-origin: left center;
+  animation: kr-meter-grow 900ms var(--kr-ease) both;
+}
+@keyframes kr-meter-grow {
+  from { transform: scaleX(0.03); }
+  to { transform: scaleX(1); }
+}
+
+.kr-scan {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.kr-scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 44%;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 127, 91, 0) 0%,
+    rgba(8, 127, 91, 0.3) 46%,
+    rgba(198, 243, 107, 0.5) 50%,
+    rgba(8, 127, 91, 0.3) 54%,
+    rgba(8, 127, 91, 0) 100%
+  );
+  animation: kr-scan-sweep 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.kr-scan::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(198, 243, 107, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198, 243, 107, 0.18) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 76%);
+}
+@keyframes kr-scan-sweep {
+  0% { transform: translateY(-46%); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateY(232%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-meter__fill { animation: none; }
+  .kr-scan::before { animation-duration: 5s; }
+}
+
