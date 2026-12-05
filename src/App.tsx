@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
@@ -144,6 +144,7 @@ import {
 } from './components/AppShell';
 import { OnboardingCarousel } from './components/OnboardingCarousel';
 import { AuthScreen } from './components/AuthScreen';
+import PermissionSetupScreen, { PERMISSION_SETUP_FLAG } from './components/PermissionSetupScreen';
 import { DashboardView, type NavTab } from './components/DashboardView';
 import { RiskShieldView } from './components/RiskShieldView';
 import { FarmProfileView } from './components/FarmProfileView';
@@ -285,6 +286,10 @@ export default function App() {
   const [weather, setWeather] = useState<LiveWeatherData | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState<string | null>(null);
+  /** Bumped by the manual refresh button to re-run the weather fetch effect. */
+  const [weatherRefreshKey, setWeatherRefreshKey] = useState(0);
+  /** First-time permission setup sheet (spec §5). */
+  const [permissionSetupOpen, setPermissionSetupOpen] = useState(false);
   const [liveLocationBusy, setLiveLocationBusy] = useState(false);
   const [liveLocationError, setLiveLocationError] = useState<string | null>(null);
   const [liveLocationSuccess, setLiveLocationSuccess] = useState<string | null>(null);
@@ -1023,7 +1028,34 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [stage, activeFarm.id, activeFarm.centerLat, activeFarm.centerLng]);
+  }, [
+    stage,
+    activeFarm.id,
+    activeFarm.centerLat,
+    activeFarm.centerLng,
+    weatherRefreshKey,
+  ]);
+
+  /** Manual weather refresh (spec §1) — re-runs the fetch for the active farm. */
+  const handleRefreshWeather = useCallback(() => {
+    setWeatherRefreshKey((key) => key + 1);
+  }, []);
+
+  /**
+   * Spec §5 — show the one-time permission setup sheet on first entry into the
+   * dashboard (browser or installed app). Existing grants are detected by the
+   * sheet itself, which then offers Continue rather than re-prompting.
+   */
+  useEffect(() => {
+    if (stage !== 'app') return;
+    let alreadyDone = false;
+    try {
+      alreadyDone = window.localStorage.getItem(PERMISSION_SETUP_FLAG) === '1';
+    } catch {
+      alreadyDone = false;
+    }
+    if (!alreadyDone) setPermissionSetupOpen(true);
+  }, [stage]);
 
   /**
    * Spec §9/§11 — restores the per-parcel irrigation inputs, irrigation log and
@@ -1824,6 +1856,16 @@ export default function App() {
       />
       <button
         type="button"
+        onClick={() => setPermissionSetupOpen(true)}
+        aria-label={language === 'hi' ? 'अनुमतियाँ प्रबंधित करें' : 'Manage permissions'}
+        data-testid="permissions-btn"
+        className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[color:var(--kr-soft-border)] bg-white px-3 py-2 text-xs font-bold text-[color:var(--kr-premium-ink)] hover:border-[color:var(--kr-deep-emerald)] transition-colors whitespace-nowrap shrink-0 min-h-[38px]"
+      >
+        <ShieldCheck className="w-3.5 h-3.5 text-[color:var(--kr-deep-emerald)]" />
+        {language === 'hi' ? 'अनुमतियाँ' : 'Permissions'}
+      </button>
+      <button
+        type="button"
         onClick={() => switchLanguage()}
         aria-label="Switch Language"
         data-testid="language-toggle-btn"
@@ -1953,6 +1995,7 @@ export default function App() {
             weather={weather}
             weatherLoading={weatherLoading}
             weatherError={weatherError}
+            onRefreshWeather={handleRefreshWeather}
             risk={riskAssessment}
             sowingPlan={sowingPlan}
             geminiConfigured={geminiConfigured}
@@ -2295,6 +2338,14 @@ export default function App() {
         }}
         onExecuteAction={handleVoiceAction}
       />
+
+      {/* Spec §5 — one-time premium permission setup; dismissible, never blocks the dashboard. */}
+      {permissionSetupOpen && (
+        <PermissionSetupScreen
+          language={language}
+          onClose={() => setPermissionSetupOpen(false)}
+        />
+      )}
       </div>
     </div>
   );

@@ -25,6 +25,7 @@ import {
   Landmark,
   Layers,
   MapPin,
+  RefreshCw,
   Ruler,
   ScanLine,
   ShieldAlert,
@@ -84,6 +85,8 @@ interface DashboardViewProps {
   weather: LiveWeatherData | null;
   weatherLoading: boolean;
   weatherError: string | null;
+  /** Spec §1 — manual refresh of the live weather for the active farm. */
+  onRefreshWeather: () => void;
   risk: RiskAssessmentResult | null;
   sowingPlan: SowingPlanResult;
   dailyActionPlan: DailyActionPlan | null;
@@ -137,6 +140,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   weather,
   weatherLoading,
   weatherError,
+  onRefreshWeather,
   risk,
   sowingPlan,
   dailyActionPlan,
@@ -532,14 +536,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('farms')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25"
-              >
-                <MapPin className="size-3.5" />
-                {activeFarm.centerLat.toFixed(2)}, {activeFarm.centerLng.toFixed(2)}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('farms')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25"
+                >
+                  <MapPin className="size-3.5" />
+                  {activeFarm.centerLat.toFixed(2)}, {activeFarm.centerLng.toFixed(2)}
+                </button>
+                <button
+                  type="button"
+                  onClick={onRefreshWeather}
+                  disabled={weatherLoading}
+                  aria-label={language === 'hi' ? 'मौसम रीफ़्रेश करें' : 'Refresh weather'}
+                  data-testid="weather-refresh-btn"
+                  className="inline-flex size-8 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw className={`size-3.5 ${weatherLoading ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
             </div>
 
             <div className="relative z-10 mt-6">
