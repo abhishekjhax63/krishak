@@ -8,17 +8,20 @@ import { ShinyButton } from './krishak/ShinyButton';
 import { VoiceOrbPreview } from './krishak/VoiceOrbPreview';
 import { landingCopy, type LandLang } from './krishak/landingCopy';
 
-// Cloud clusters, copied from the approved Lovable homepage: three depth planes
-// (far / middle / foreground) that live only in the bottom corners and along the
-// bottom edge, so the central landscape and the headline band (top 30%) stay
-// completely clear.
+// Cloud clusters for the cinematic hero. Two depth planes only:
+//   - far: small, faint clouds tucked near the sky / mountains (top area).
+//   - near: smaller foreground clouds anchored to the bottom-left and
+//     bottom-right corners so the central landscape and the headline band
+//     (top ~30%) stay completely clear.
+// Foreground clouds are ~45% smaller than before and lower opacity; the
+// heavy middle plane that used to fog the hero was removed.
 const heroClouds = [
-  { id: 'far-l', cls: '-left-[8%] bottom-[16%] w-[34%] min-w-[260px]', speed: 1, drift: '40s', opacity: 0.55, blur: 'blur(1.5px) brightness(0.97)' },
-  { id: 'far-r', cls: '-right-[6%] bottom-[18%] w-[30%] min-w-[240px]', speed: 1, drift: '46s', opacity: 0.5, blur: 'blur(1.5px) brightness(0.97)', flip: true },
-  { id: 'mid-l', cls: '-left-[16%] bottom-[0%] w-[46%] min-w-[340px]', speed: 2, drift: '32s', opacity: 0.85, blur: 'blur(0.5px)' },
-  { id: 'mid-r', cls: '-right-[18%] bottom-[-2%] w-[48%] min-w-[350px]', speed: 2, drift: '36s', opacity: 0.85, blur: 'blur(0.5px)', flip: true },
-  { id: 'near-l', cls: '-left-[20%] bottom-[-16%] w-[56%] min-w-[420px]', speed: 3, drift: '28s', opacity: 1, blur: 'none' },
-  { id: 'near-r', cls: '-right-[22%] bottom-[-18%] w-[58%] min-w-[430px]', speed: 3, drift: '30s', opacity: 1, blur: 'none', flip: true },
+  // distant — sky / mountains, small and soft
+  { id: 'far-l', cls: 'left-[5%] top-[14%] w-[20%] max-w-[190px]', speed: 1, drift: '52s', opacity: 0.4, blur: 'blur(2px) brightness(0.98)', enterX: 0, fadeIn: true },
+  { id: 'far-r', cls: 'right-[8%] top-[18%] w-[16%] max-w-[150px]', speed: 1, drift: '58s', opacity: 0.36, blur: 'blur(2px) brightness(0.98)', flip: true, enterX: 0, fadeIn: true },
+  // foreground — bottom corners only, reduced size & opacity (smaller on mobile)
+  { id: 'near-l', cls: '-left-[6%] bottom-[-10%] w-[24%] max-w-[220px] sm:w-[30%] sm:max-w-[320px]', speed: 3, drift: '36s', opacity: 0.58, blur: 'none', enterX: '16%' },
+  { id: 'near-r', cls: '-right-[6%] bottom-[-12%] w-[26%] max-w-[230px] sm:w-[32%] sm:max-w-[340px]', speed: 3, drift: '40s', opacity: 0.58, blur: 'none', flip: true, enterX: '-16%' },
 ];
 
 function Hero({ language }: { language: LandLang }) {
@@ -29,7 +32,6 @@ function Hero({ language }: { language: LandLang }) {
   const fields = useTransform(p, [0, 1], ['0%', '-22%']);
   const text = useTransform(p, [0, 1], ['0%', '-70%']);
   const cloudFar = useTransform(p, [0, 1], ['0%', '-25%']);
-  const cloudMid = useTransform(p, [0, 1], ['0%', '-55%']);
   const cloudNear = useTransform(p, [0, 1], ['0%', '-95%']);
 
   return (
@@ -69,12 +71,18 @@ function Hero({ language }: { language: LandLang }) {
             {t.heroSub}
           </motion.p>
         </motion.div>
-        {/* clouds: distant, middle and foreground layers kept to the corners */}
+        {/* clouds: distant (sky/mountains) and foreground (bottom corners) only.
+            z-20 keeps them behind the headline band (z-40). On load they briefly
+            sit more central, then glide out to the corners in ~1.8s so the
+            landscape and heading are never obscured after the reveal. */}
         <div className="pointer-events-none absolute inset-0 z-20">
           {heroClouds.map((c) => (
             <motion.div
               key={c.id}
-              style={{ y: c.speed === 1 ? cloudFar : c.speed === 2 ? cloudMid : cloudNear }}
+              style={{ y: c.speed === 1 ? cloudFar : cloudNear }}
+              initial={{ x: c.enterX, opacity: c.fadeIn ? 0 : 1 }}
+              animate={{ x: 0, opacity: 1 }}
+              transition={{ duration: 1.8, ease: 'easeOut', delay: 0.1 }}
               className={`absolute ${c.cls}`}
             >
               <img
@@ -273,13 +281,13 @@ export function LandingPage({
           <img
             src={CLOUD}
             alt=""
-            className="cloud-drift absolute -left-[12%] bottom-[-38%] w-[124%] min-w-[820px] max-w-none"
+            className="cloud-drift absolute -left-[12%] bottom-[-38%] w-[82%] min-w-[560px] max-w-none opacity-80"
             style={{ ['--drift' as string]: '52s' }}
           />
           <img
             src={CLOUD}
             alt=""
-            className="cloud-drift absolute -left-[4%] bottom-[-55%] w-[112%] min-w-[760px] max-w-none -scale-x-100"
+            className="cloud-drift absolute -left-[4%] bottom-[-55%] w-[74%] min-w-[520px] max-w-none -scale-x-100 opacity-70"
             style={{ ['--drift' as string]: '44s' }}
           />
           <div className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-background to-transparent" />
