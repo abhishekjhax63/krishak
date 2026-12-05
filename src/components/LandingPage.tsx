@@ -25,20 +25,14 @@ import { ShinyButton } from './krishak/ShinyButton';
 import { VoiceOrbPreview } from './krishak/VoiceOrbPreview';
 import { landingCopy, type LandLang } from './krishak/landingCopy';
 
-// Cloud clusters for the cinematic hero. Two depth planes only:
-//   - far: small, faint clouds tucked near the sky / mountains (top area).
-//   - near: smaller foreground clouds anchored to the bottom-left and
-//     bottom-right corners so the central landscape and the headline band
-//     (top ~30%) stay completely clear.
-// Foreground clouds are ~45% smaller than before and lower opacity; the
-// heavy middle plane that used to fog the hero was removed.
+// Distant sky clouds for the cinematic hero. Only small, faint clouds tucked
+// near the mountain horizon (top ~15-20%) are kept, so the landscape and the
+// headline band stay completely clear. All foreground cloud layers now live on
+// the hero → section-2 boundary and are driven purely by scroll (see
+// CloudTransition below) — nothing drifts across the middle of the hero.
 const heroClouds = [
-  // distant — sky / mountains, small and soft
-  { id: 'far-l', cls: 'left-[5%] top-[14%] w-[20%] max-w-[190px]', speed: 1, drift: '52s', opacity: 0.4, blur: 'blur(2px) brightness(0.98)', enterX: 0, fadeIn: true },
-  { id: 'far-r', cls: 'right-[8%] top-[18%] w-[16%] max-w-[150px]', speed: 1, drift: '58s', opacity: 0.36, blur: 'blur(2px) brightness(0.98)', flip: true, enterX: 0, fadeIn: true },
-  // foreground — bottom corners only, reduced size & opacity (smaller on mobile)
-  { id: 'near-l', cls: '-left-[8%] bottom-[-20%] w-[20%] max-w-[190px] sm:w-[26%] sm:max-w-[270px]', speed: 3, drift: '36s', opacity: 0.42, blur: 'none', enterX: '18%' },
-  { id: 'near-r', cls: '-right-[8%] bottom-[-22%] w-[22%] max-w-[200px] sm:w-[28%] sm:max-w-[290px]', speed: 3, drift: '40s', opacity: 0.42, blur: 'none', flip: true, enterX: '-18%' },
+  { id: 'far-l', cls: 'left-[5%] top-[14%] w-[20%] max-w-[190px]', drift: '52s', opacity: 0.4, blur: 'blur(2px) brightness(0.98)' },
+  { id: 'far-r', cls: 'right-[8%] top-[18%] w-[16%] max-w-[150px]', drift: '58s', opacity: 0.36, blur: 'blur(2px) brightness(0.98)', flip: true },
 ];
 
 function Hero({ language }: { language: LandLang }) {
@@ -49,7 +43,6 @@ function Hero({ language }: { language: LandLang }) {
   const fields = useTransform(p, [0, 1], ['0%', '-22%']);
   const text = useTransform(p, [0, 1], ['0%', '-70%']);
   const cloudFar = useTransform(p, [0, 1], ['0%', '-25%']);
-  const cloudNear = useTransform(p, [0, 1], ['0%', '-95%']);
 
   return (
     <section ref={ref} id="top" className="relative h-[150vh]">
@@ -88,18 +81,16 @@ function Hero({ language }: { language: LandLang }) {
             {t.heroSub}
           </motion.p>
         </motion.div>
-        {/* clouds: distant (sky/mountains) and foreground (bottom corners) only.
-            z-20 keeps them behind the headline band (z-40). On load they briefly
-            sit more central, then glide out to the corners in ~1.8s so the
-            landscape and heading are never obscured after the reveal. */}
+        {/* Small distant sky clouds only, drifting very slowly near the
+            horizon. z-20 keeps them behind the headline band (z-40). */}
         <div className="pointer-events-none absolute inset-0 z-20">
           {heroClouds.map((c) => (
             <motion.div
               key={c.id}
-              style={{ y: c.speed === 1 ? cloudFar : cloudNear }}
-              initial={{ x: c.enterX, opacity: c.fadeIn ? 0 : 1 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 1.8, ease: 'easeOut', delay: 0.1 }}
+              style={{ y: cloudFar }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1.4, ease: 'easeOut', delay: 0.1 }}
               className={`absolute ${c.cls}`}
             >
               <img
@@ -123,6 +114,38 @@ function Hero({ language }: { language: LandLang }) {
         </a>
       </div>
     </section>
+  );
+}
+
+// Scroll-controlled cloud bank for the hero → section-2 boundary.
+// The plane is anchored to the boundary (top of the features section) and only
+// rises while the user scrolls — it is NOT auto-animated, so it freezes the
+// moment scrolling stops and reverses when scrolling back up. Three depth
+// planes move at different speeds for parallax; only `transform: translateY`
+// is animated (GPU-friendly), with no opacity fades and no white overlay.
+function CloudTransition({ progress }: { progress: MotionValue<number> }) {
+  const far = useTransform(progress, [0, 1], ['0vh', '-34vh']);
+  const near = useTransform(progress, [0, 1], ['0vh', '-72vh']);
+  const closest = useTransform(progress, [0, 1], ['0vh', '-118vh']);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0" aria-hidden="true">
+      {/* far, hazy plane — softest and slowest */}
+      <motion.div style={{ y: far }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-12%] top-[-10vh] w-[46%] min-w-[220px] opacity-75 [filter:blur(2.5px)_brightness(0.99)] sm:min-w-[380px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute right-[-10%] top-[-14vh] w-[42%] min-w-[210px] -scale-x-100 opacity-75 [filter:blur(2.5px)_brightness(0.99)] sm:min-w-[350px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[27%] top-[-18vh] w-[40%] min-w-[200px] opacity-70 [filter:blur(3px)] sm:min-w-[330px]" />
+      </motion.div>
+      {/* near plane — reads as the main cloud layer */}
+      <motion.div style={{ y: near }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-15%] top-[-15vh] w-[58%] min-w-[260px] opacity-90 sm:min-w-[480px]" />
+        <img src={CLOUD} alt="" decoding="async" className="-scale-x-100 absolute right-[-13%] top-[-19vh] w-[52%] min-w-[240px] opacity-90 sm:min-w-[440px]" />
+      </motion.div>
+      {/* closest plane — fastest, passes the camera first */}
+      <motion.div style={{ y: closest }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[6%] top-[-20vh] w-[48%] min-w-[230px] opacity-95 sm:min-w-[400px]" />
+        <img src={CLOUD} alt="" decoding="async" className="-scale-x-100 absolute right-[3%] top-[-24vh] w-[42%] min-w-[210px] opacity-95 sm:min-w-[360px]" />
+      </motion.div>
+    </div>
   );
 }
 
@@ -338,6 +361,11 @@ export function LandingPage({
   onSignup: () => void;
 }) {
   const t = landingCopy[language];
+  const featuresRef = useRef<HTMLElement>(null);
+  const { scrollYProgress: cloudProgress } = useScroll({
+    target: featuresRef,
+    offset: ['start end', 'end start'],
+  });
   const cards: CarouselCard[] = [
     { title: t.c1, desc: t.d1, img: LAND, pos: 'center' },
     { title: t.c2, desc: t.d2, img: CROP, pos: 'center' },
@@ -361,22 +389,8 @@ export function LandingPage({
         onSignup={onSignup}
       />
       <Hero language={language} />
-      <section id="features" className="relative z-10 -mt-[20vh] bg-background px-4 pb-20 pt-10 md:pb-28">
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-2px)] h-[42vh] overflow-x-clip" aria-hidden="true">
-          <img
-            src={CLOUD}
-            alt=""
-            className="cloud-drift absolute -left-[12%] bottom-[-38%] w-[82%] min-w-[560px] max-w-none opacity-80"
-            style={{ ['--drift' as string]: '52s' }}
-          />
-          <img
-            src={CLOUD}
-            alt=""
-            className="cloud-drift absolute -left-[4%] bottom-[-55%] w-[74%] min-w-[520px] max-w-none -scale-x-100 opacity-70"
-            style={{ ['--drift' as string]: '44s' }}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-background to-transparent" />
-        </div>
+      <section ref={featuresRef} id="features" className="relative z-10 -mt-[20vh] bg-background px-4 pb-20 pt-10 md:pb-28">
+        <CloudTransition progress={cloudProgress} />
         <motion.h2
           initial={{ y: 70, clipPath: 'inset(0 0 100% 0)' }}
           whileInView={{ y: 0, clipPath: 'inset(0 0 0% 0)' }}
