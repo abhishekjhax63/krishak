@@ -15,6 +15,29 @@ KRISHAK is a bilingual (English / Hindi), offline-first AgriTech PWA combining i
 - **AI Market Advisor**: the existing Gemini assistant is grounded on verified AGMARKNET records retrieved *before* answering. Every factual price answer includes market, reporting date, unit and source. Gemini is never allowed to invent a price.
 - **Honest unavailable state**: without a configured key (or if the upstream API is down), the module shows an explicit `MISSING_API_KEY` / `UNAVAILABLE` state instead of any price. The last verified records are cached (IndexedDB) with their **original reporting date** and are never relabelled as today's data.
 
+## Supabase (Postgres) backend integration
+
+KRISHAK ships an additional **Supabase (Postgres)** data layer alongside Cloud Firestore.
+
+- **Schema**: [`supabase/schema.sql`](supabase/schema.sql) — 23 tables mirroring the Firestore data model (farms, farm boundaries, crop observations/screenings, weather snapshots, risk reports/history, financial scenarios, district scenarios, resource inventories/allocations, notifications + preferences/deliveries, mandi alerts, …) plus indexes. It is idempotent (safe to re-run).
+- **Security model**:
+  - The browser **never talks to Supabase directly**. The Supabase **secret (service-role) key stays server-side** (`.env`, git-ignored) and is only ever read by `server.ts`.
+  - **Row Level Security is enabled, deny-by-default**, on every table. Owner policies match only when a Firebase identity is bridged as a Supabase third-party auth provider (`auth.jwt() ->> 'sub'`). Today all access flows through the Express proxy using the service key.
+  - **Current trust boundary**: the `/api/db/*` routes read the `ownerId` / `userId` from the caller and scope every query by it (same pattern as the existing `/api/monitoring/*` routes). Because the service key bypasses RLS, this is **not yet tamper-proof** — harden by verifying the caller's Firebase ID token server-side (or bridging Firebase into Supabase third-party auth) so RLS itself enforces ownership.
+- **Server-side layer**: [`src/services/supabaseServer.ts`](src/services/supabaseServer.ts) — lazy client, camelCase ⇄ snake_case row mappers, and CRUD for farms (+ boundaries), risk history, notifications and mandi alerts.
+- **HTTP API** (proxied — the key is never exposed):
+  - `GET /api/supabase/status` — configuration + connectivity probe.
+  - `GET|POST /api/db/farms`, `DELETE /api/db/farms/:id?ownerId=`
+  - `GET|POST /api/db/risk-history`
+  - `GET|POST /api/db/notifications`, `PATCH /api/db/notifications/:id/read`
+  - `GET|POST /api/db/mandi-alerts`, `DELETE /api/db/mandi-alerts/:id?userId=`
+- **Applying the schema**:
+  ```bash
+  PGPASSWORD='<db-password>' psql "$SUPABASE_DATABASE_URL" -f supabase/schema.sql
+  ```
+- **Environment**: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (safe to expose; reserved for future client bridging), `SUPABASE_SECRET_KEY` (**server-side only**), `SUPABASE_DATABASE_URL` (used only for migrations). When the secret key is absent, every `/api/db/*` route returns an honest `503` with `configured: false` instead of failing silently.
+- **Current scope**: the data layer and API are live and verified end-to-end; the existing UI still reads/writes Firestore, so migrating the UI onto the Supabase API is a follow-up step (the endpoints are drop-in for the `src/services/*` adapters).
+
 ## Implemented Architecture & Limitations
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Framer Motion (`motion`), Recharts, Leaflet, `i18next`, `jsPDF`, `idb`, `vite-plugin-pwa`.
@@ -29,7 +52,7 @@ KRISHAK is a bilingual (English / Hindi), offline-first AgriTech PWA combining i
   - `/api/mandi/prices`: Server-side AGMARKNET proxy with state/district/commodity/market/date filters, pagination, 30-min cache, retries and normalisation (never returns a fabricated price).
   - `/api/mandi/history`: Historical modal-price series per commodity/market, built from verified snapshots.
   - `/api/ai/market-advisor`: Grounded Gemini market Q&A — retrieves real records first and answers only from them.
-- **Database & Auth**: Firebase Auth + Cloud Firestore (`firebase-blueprint.json`, `firestore.rules`).
+- **Database & Auth**: Firebase Auth + Cloud Firestore (`firebase-blueprint.json`, `firestore.rules`). A **Supabase (Postgres)** data layer is also integrated server-side (`supabase/schema.sql`, `/api/db/*`) — see above.
 - **Known Limitations**:
   - `GEMINI_API_KEY` must be configured in **Settings > Secrets** for Gemini AI endpoints; otherwise, AI screens clearly report their unconfigured state and voice commands use the deterministic local parser.
   - `DATA_GOV_API_KEY` (free key from `https://data.gov.in/`) must be configured for the Mandi Intelligence module. Without it — or when the upstream API is unreachable — the module shows an explicit unavailable state and **no prices at all**, rather than fabricated data.
@@ -57,6 +80,7 @@ npm run dev
   - `/api/ai/voice-intent` → grounded Gemini reply in Hindi + English; weather and mandi questions **route** to the relevant screen instead of inventing a temperature or a price.
   - `/api/mandi/status` and `/api/mandi/prices` → honest `MISSING_API_KEY` state (no prices shown) because `DATA_GOV_API_KEY` is not configured in this environment.
 - Farm-context propagation re-checked across every module: switching the active saved field now re-syncs the crop-stage field, the crop-scan crop, the financial scenario inputs and the mandi state filter (no stale values from the previous field).
+- **Supabase integration verified end-to-end**: `supabase/schema.sql` applied to the project (23 tables, RLS enabled, grants applied). `GET /api/supabase/status` → `ok: true`; a farm (+ boundary), risk-history entry, notification and mandi alert were written, read back and deleted through `/api/db/*` — round-trips are faithful (no fabricated data). The test rows were removed afterwards.
 
 ## Hackathon Demo Flow
 

@@ -47,6 +47,24 @@ import { SIMULATED_DISASTER_VILLAGES } from './src/services/demoData.ts';
 import type { FarmRecord } from './src/services/demoData.ts';
 import type { LiveWeatherData } from './src/services/weatherService.ts';
 import type { DailyForecastPoint } from './src/utils/riskEngine.ts';
+import type { RiskHistoryEntry } from './src/services/riskHistory.ts';
+import type { KrishakNotification } from './src/services/notifications.ts';
+import {
+  appendRiskHistory,
+  checkSupabaseHealth,
+  deleteFarm as deleteSupabaseFarm,
+  deleteMandiAlert,
+  isSupabaseConfigured,
+  listFarms as listSupabaseFarms,
+  listMandiAlerts,
+  listNotifications as listSupabaseNotifications,
+  listRiskHistory as listSupabaseRiskHistory,
+  markNotificationRead,
+  upsertFarm as upsertSupabaseFarm,
+  upsertMandiAlert,
+  upsertNotifications as upsertSupabaseNotifications,
+  type MandiAlertRecord,
+} from './src/services/supabaseServer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2118,6 +2136,168 @@ async function startServer() {
         error: err instanceof Error ? err.message : 'Market advisor generation failed.',
         records: records.slice(0, 20),
       });
+    }
+  });
+
+  /* ======================================================================
+     SUPABASE (Postgres) DATA LAYER
+     The browser never holds the Supabase secret key; every call is proxied
+     here. owner/user ids are supplied by the caller and enforced on each
+     query. See supabase/schema.sql for the RLS / trust model.
+     ====================================================================== */
+
+  const sendDbError = (res: express.Response, err: unknown, status = 500) => {
+    const message = err instanceof Error ? err.message : 'Unexpected database error.';
+    return res.status(message.includes('not configured') ? 503 : status).json({
+      ok: false,
+      configured: isSupabaseConfigured(),
+      error: message,
+    });
+  };
+
+  app.get('/api/supabase/status', async (_req, res) => {
+    if (!isSupabaseConfigured()) {
+      return res.json({
+        ok: false,
+        configured: false,
+        message: 'SUPABASE_URL / SUPABASE_SECRET_KEY are not set on the server.',
+      });
+    }
+    const health = await checkSupabaseHealth();
+    return res.json({
+      ok: health.ok,
+      configured: true,
+      error: health.error ?? null,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  // ---- Farms + boundaries ----
+  app.get('/api/db/farms', async (req, res) => {
+    const ownerId = typeof req.query.ownerId === 'string' ? req.query.ownerId : '';
+    if (!ownerId) return res.status(400).json({ ok: false, error: 'ownerId query parameter is required.' });
+    try {
+      return res.json({ ok: true, farms: await listSupabaseFarms(ownerId) });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.post('/api/db/farms', async (req, res) => {
+    const farm = req.body as FarmRecord | undefined;
+    if (!farm || typeof farm.id !== 'string' || typeof farm.ownerId !== 'string') {
+      return res.status(400).json({ ok: false, error: 'A farm object with id and ownerId is required.' });
+    }
+    try {
+      await upsertSupabaseFarm(farm);
+      return res.json({ ok: true, id: farm.id });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.delete('/api/db/farms/:id', async (req, res) => {
+    const ownerId = typeof req.query.ownerId === 'string' ? req.query.ownerId : '';
+    if (!ownerId) return res.status(400).json({ ok: false, error: 'ownerId query parameter is required.' });
+    try {
+      await deleteSupabaseFarm(req.params.id, ownerId);
+      return res.json({ ok: true });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  // ---- Risk history ----
+  app.get('/api/db/risk-history', async (req, res) => {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId query parameter is required.' });
+    try {
+      return res.json({ ok: true, entries: await listSupabaseRiskHistory(userId) });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.post('/api/db/risk-history', async (req, res) => {
+    const entry = req.body as RiskHistoryEntry | undefined;
+    if (!entry || typeof entry.id !== 'string' || typeof entry.userId !== 'string') {
+      return res.status(400).json({ ok: false, error: 'A risk-history entry with id and userId is required.' });
+    }
+    try {
+      await appendRiskHistory(entry);
+      return res.json({ ok: true, id: entry.id });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  // ---- Smart notifications ----
+  app.get('/api/db/notifications', async (req, res) => {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId query parameter is required.' });
+    try {
+      return res.json({ ok: true, notifications: await listSupabaseNotifications(userId) });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.post('/api/db/notifications', async (req, res) => {
+    const items = req.body?.notifications as KrishakNotification[] | undefined;
+    if (!Array.isArray(items)) {
+      return res.status(400).json({ ok: false, error: 'notifications[] is required.' });
+    }
+    try {
+      await upsertSupabaseNotifications(items);
+      return res.json({ ok: true, count: items.length });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.patch('/api/db/notifications/:id/read', async (req, res) => {
+    const userId = typeof req.body?.userId === 'string' ? req.body.userId : '';
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId is required.' });
+    try {
+      await markNotificationRead(userId, req.params.id, req.body?.isRead !== false);
+      return res.json({ ok: true });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  // ---- Mandi price alerts ----
+  app.get('/api/db/mandi-alerts', async (req, res) => {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId query parameter is required.' });
+    try {
+      return res.json({ ok: true, alerts: await listMandiAlerts(userId) });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.post('/api/db/mandi-alerts', async (req, res) => {
+    const alert = req.body as MandiAlertRecord | undefined;
+    if (!alert || typeof alert.id !== 'string' || typeof alert.userId !== 'string' || typeof alert.commodity !== 'string') {
+      return res.status(400).json({ ok: false, error: 'A mandi alert with id, userId and commodity is required.' });
+    }
+    try {
+      await upsertMandiAlert(alert);
+      return res.json({ ok: true, id: alert.id });
+    } catch (err) {
+      return sendDbError(res, err);
+    }
+  });
+
+  app.delete('/api/db/mandi-alerts/:id', async (req, res) => {
+    const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+    if (!userId) return res.status(400).json({ ok: false, error: 'userId query parameter is required.' });
+    try {
+      await deleteMandiAlert(req.params.id, userId);
+      return res.json({ ok: true });
+    } catch (err) {
+      return sendDbError(res, err);
     }
   });
 
