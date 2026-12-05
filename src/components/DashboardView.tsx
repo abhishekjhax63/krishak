@@ -132,6 +132,20 @@ function weatherConditionFromCode(code: number): WeatherCond {
   return 'cloud';
 }
 
+/**
+ * Formats an Open-Meteo local wall-clock time (`2026-12-05T13:00`) for the hourly
+ * strip. Open-Meteo already returns farm-local time (IST for Indian farms), so the
+ * hour is read straight from the string — no timezone re-interpretation needed.
+ */
+function formatHourLabel(localIso: string, language: 'en' | 'hi'): string {
+  const hourStr = localIso.slice(11, 13);
+  const hour = Number(hourStr);
+  if (!Number.isFinite(hour) || hourStr.length !== 2) return localIso;
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const period = hour < 12 ? (language === 'hi' ? 'सुबह' : 'AM') : language === 'hi' ? 'शाम' : 'PM';
+  return `${h12} ${period}`;
+}
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   language,
   farmerName,
@@ -569,6 +583,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {weatherError}
                 </div>
               ) : weather ? (
+                <>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <div className="kr-num-lg text-4xl text-white sm:text-5xl">
@@ -577,6 +592,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <p className="mt-1 text-sm font-semibold text-[color:var(--kr-fresh-lime)]">
                       {describeWeatherCode(weather.weatherCode, language)}
                     </p>
+                    {weather.precipProbabilityPct !== undefined && (
+                      <p className="mt-1 text-[11px] font-semibold text-white/75">
+                        <CloudRain className="mr-1 inline size-3.5 align-[-2px]" />
+                        {language === 'hi' ? 'बारिश की संभावना' : 'Rain chance'}{' '}
+                        {Math.round(weather.precipProbabilityPct)}%
+                      </p>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-4 rounded-2xl border border-white/15 bg-black/25 p-3.5 text-xs backdrop-blur-md">
@@ -603,6 +625,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Next 24 hours — real Open-Meteo hourly forecast (never fabricated). */}
+                {weather.hourly && weather.hourly.length > 0 && (
+                  <div className="mt-5 border-t border-white/15 pt-4" data-testid="weather-hourly">
+                    <p className="kr-caption mb-2 text-white/70">
+                      {language === 'hi' ? 'अगले 24 घंटे' : 'Next 24 hours'}
+                    </p>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {weather.hourly.slice(0, 12).map((hour) => (
+                        <div
+                          key={hour.time}
+                          className="flex min-w-[4.5rem] shrink-0 flex-col items-center gap-1 rounded-2xl border border-white/15 bg-black/20 px-2.5 py-2 text-center backdrop-blur-md"
+                        >
+                          <span className="text-[10px] font-semibold text-white/70">
+                            {formatHourLabel(hour.time, language)}
+                          </span>
+                          <span className="kr-num text-sm font-bold text-white">
+                            {hour.tempC.toFixed(0)}°
+                          </span>
+                          <span className="text-[10px] font-semibold text-[color:var(--kr-fresh-lime)]">
+                            {hour.precipProbabilityPct !== undefined
+                              ? `${Math.round(hour.precipProbabilityPct)}%`
+                              : `${hour.rainfallMm.toFixed(1)}mm`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                </>
               ) : null}
             </div>
           </section>

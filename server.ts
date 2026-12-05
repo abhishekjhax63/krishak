@@ -708,8 +708,9 @@ export async function createApp(): Promise<express.Express> {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}` +
       `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code` +
+      `&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code` +
       `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,wind_speed_10m_max,precipitation_probability_max,et0_fao_evapotranspiration` +
-      `&timezone=auto&forecast_days=7`;
+      `&timezone=auto&forecast_days=7&forecast_hours=24`;
 
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(8000) });

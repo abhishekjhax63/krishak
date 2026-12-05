@@ -1,6 +1,18 @@
 import type { DailyForecastPoint } from '../utils/riskEngine';
 import { loadWeatherCache, saveWeatherCache } from './offlineDb';
 
+/** One hourly slot from Open-Meteo (times are farm-local wall clock, IST for India). */
+export interface HourlyForecastPoint {
+  /** Open-Meteo local ISO string, e.g. `2026-12-05T13:00`. */
+  time: string;
+  tempC: number;
+  humidityPct: number;
+  rainfallMm: number;
+  windKmh: number;
+  weatherCode: number;
+  precipProbabilityPct?: number;
+}
+
 export interface LiveWeatherData {
   farmId: string;
   lat: number;
@@ -14,6 +26,8 @@ export interface LiveWeatherData {
   windKmh: number;
   weatherCode: number;
   daily: DailyForecastPoint[];
+  /** Next 24 hours, when the provider returns them. */
+  hourly?: HourlyForecastPoint[];
   /** Max precipitation probability today (%), when the provider returns it. */
   precipProbabilityPct?: number;
   /** FAO-56 reference evapotranspiration today (mm), when the provider returns it. */
@@ -41,6 +55,7 @@ function validateAndNormalizeOpenMeteo(
 ): LiveWeatherData {
   const current = raw.current as Record<string, number> | undefined;
   const daily = raw.daily as Record<string, unknown[]> | undefined;
+  const hourly = raw.hourly as Record<string, unknown[]> | undefined;
   if (!current || !daily || !Array.isArray(daily.time)) {
     throw new Error('Malformed Open-Meteo response.');
   }
@@ -61,6 +76,23 @@ function validateAndNormalizeOpenMeteo(
     };
   });
 
+  const hourlyPoints: HourlyForecastPoint[] = Array.isArray(hourly?.time)
+    ? (hourly!.time as string[]).map((timeStr, i) => {
+        const precipProb = (hourly!.precipitation_probability as number[])?.[i];
+        return {
+          time: String(timeStr),
+          tempC: Number((hourly!.temperature_2m as number[])?.[i] ?? 0),
+          humidityPct: Number((hourly!.relative_humidity_2m as number[])?.[i] ?? 0),
+          rainfallMm: Number((hourly!.precipitation as number[])?.[i] ?? 0),
+          windKmh: Number((hourly!.wind_speed_10m as number[])?.[i] ?? 0),
+          weatherCode: Number((hourly!.weather_code as number[])?.[i] ?? 0),
+          ...(Number.isFinite(precipProb)
+            ? { precipProbabilityPct: Number(precipProb) }
+            : {}),
+        };
+      })
+    : [];
+
   return {
     farmId,
     lat,
@@ -74,6 +106,7 @@ function validateAndNormalizeOpenMeteo(
     windKmh: Number(current.wind_speed_10m ?? 0),
     weatherCode: Number(current.weather_code ?? 0),
     daily: dailyPoints,
+    ...(hourlyPoints.length ? { hourly: hourlyPoints } : {}),
     ...(dailyPoints[0]?.precipProbabilityPct !== undefined
       ? { precipProbabilityPct: dailyPoints[0].precipProbabilityPct }
       : {}),
