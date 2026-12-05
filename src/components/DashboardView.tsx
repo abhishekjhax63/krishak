@@ -28,6 +28,7 @@ import {
   Ruler,
   ScanLine,
   ShieldAlert,
+  Sparkles,
   Sprout,
   User,
   Wind,
@@ -36,7 +37,15 @@ import type { AlertItem, FarmRecord } from '../services/demoData';
 import { describeWeatherCode, type LiveWeatherData } from '../services/weatherService';
 import type { RiskAssessmentResult } from '../utils/riskEngine';
 import type { SowingPlanResult, SowingRecommendationItem } from '../utils/sowingAdvisor';
+import type { DailyAction, DailyActionPlan } from '../utils/dailyActionPlan';
+import type {
+  FarmerMoistureReading,
+  IrrigationAdviceResult,
+  IrrigationLogEntry,
+} from '../utils/irrigationAdvisor';
 import { SowingAdvisorCard } from './SowingAdvisorCard';
+import { DailyActionPlanCard } from './DailyActionPlanCard';
+import { IrrigationAdvisorCard } from './IrrigationAdvisorCard';
 import { DashboardPlotMapPreview } from './DashboardPlotMapPreview';
 import {
   AnimatedStatistic,
@@ -62,6 +71,7 @@ export type NavTab =
   | 'financial'
   | 'disaster'
   | 'twin'
+  | 'mandi'
   | 'reports'
   | 'farmProfile';
 
@@ -76,6 +86,18 @@ interface DashboardViewProps {
   weatherError: string | null;
   risk: RiskAssessmentResult | null;
   sowingPlan: SowingPlanResult;
+  dailyActionPlan: DailyActionPlan | null;
+  dailyActionPlanLoading: boolean;
+  dailyActionPlanError: string | null;
+  completedActionIds: string[];
+  actionHistoryCount: number;
+  onRefreshActionPlan: () => void;
+  onToggleActionComplete: (action: DailyAction) => void;
+  irrigationAdvice: IrrigationAdviceResult;
+  farmerMoisture: FarmerMoistureReading;
+  onChangeFarmerMoisture: (reading: FarmerMoistureReading) => void;
+  irrigationLogs: IrrigationLogEntry[];
+  onLogIrrigation: () => void;
   geminiConfigured: boolean;
   alerts: AlertItem[];
   liveLocationBusy?: boolean;
@@ -83,6 +105,8 @@ interface DashboardViewProps {
   liveLocationSuccess?: string | null;
   onSelectFarm: (id: string) => void;
   onNavigate: (tab: NavTab) => void;
+  /** Opens the KRISHAK AI assistant (Phase 7 quick action). */
+  onOpenAssistant: () => void;
   onLoadBiharDemo: () => void;
   onCoverLiveLocationPlot: () => Promise<void>;
   onOpenKhataMarker: () => void;
@@ -115,12 +139,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   weatherError,
   risk,
   sowingPlan,
+  dailyActionPlan,
+  dailyActionPlanLoading,
+  dailyActionPlanError,
+  completedActionIds,
+  actionHistoryCount,
+  onRefreshActionPlan,
+  onToggleActionComplete,
+  irrigationAdvice,
+  farmerMoisture,
+  onChangeFarmerMoisture,
+  irrigationLogs,
+  onLogIrrigation,
   geminiConfigured,
   alerts,
   liveLocationBusy = false,
   liveLocationError = null,
   liveLocationSuccess = null,
   onNavigate,
+  onOpenAssistant,
   onLoadBiharDemo,
   onCoverLiveLocationPlot,
   onOpenKhataMarker,
@@ -329,6 +366,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {/* Phase 7 — three primary quick actions (My Farm · Scan Crop · Ask AI) */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3" data-testid="dashboard-quick-actions">
+        {[
+          {
+            key: 'farm',
+            label: language === 'hi' ? 'मेरा खेत' : 'My Farm',
+            icon: <Sprout className="size-5" />,
+            onClick: () => onNavigate('savedLands'),
+          },
+          {
+            key: 'scan',
+            label: language === 'hi' ? 'फसल स्कैन' : 'Scan Crop',
+            icon: <Camera className="size-5" />,
+            onClick: () => onNavigate('cropCare'),
+          },
+          {
+            key: 'ai',
+            label: language === 'hi' ? 'AI से पूछें' : 'Ask AI',
+            icon: <Sparkles className="size-5" />,
+            onClick: onOpenAssistant,
+          },
+        ].map((action) => (
+          <button
+            key={action.key}
+            type="button"
+            onClick={action.onClick}
+            data-testid={`dashboard-quick-${action.key}`}
+            className="group flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-2xl border border-[color:var(--kr-app-border)] bg-[color:var(--kr-app-card)] px-2 py-3 text-center transition-transform active:scale-[0.97]"
+          >
+            <span className="inline-flex size-10 items-center justify-center rounded-full bg-[color:var(--kr-accent-lime)] text-[color:var(--kr-brand-forest)] shadow-[0_6px_16px_-8px_rgba(16,61,45,0.55)]">
+              {action.icon}
+            </span>
+            <span className="text-[11px] font-bold text-[color:var(--kr-app-text)]">{action.label}</span>
+          </button>
+        ))}
+      </div>
+
       {/* ========================= Overview statistics ======================= */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <AnimatedStatistic
@@ -359,6 +433,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           icon={<Bell className="size-4" />}
         />
       </div>
+
+      {/* ================ AI Daily Farm Action Plan (primary) =============== */}
+      <DailyActionPlanCard
+        language={language}
+        farmName={activeFarm.farmName}
+        plan={dailyActionPlan}
+        loading={dailyActionPlanLoading}
+        error={dailyActionPlanError}
+        completedActionIds={completedActionIds}
+        historyCount={actionHistoryCount}
+        geminiConfigured={geminiConfigured}
+        onRefresh={onRefreshActionPlan}
+        onToggleComplete={onToggleActionComplete}
+      />
 
       {/* ==================== High-priority alerts surfaces ================== */}
       {highPriorityAlerts.length > 0 && (
@@ -623,6 +711,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           />
         </BentoItem>
       </BentoGrid>
+
+      {/* ================== Smart irrigation intelligence ================== */}
+      <IrrigationAdvisorCard
+        language={language}
+        advice={irrigationAdvice}
+        farmerMoisture={farmerMoisture}
+        onChangeMoisture={onChangeFarmerMoisture}
+        onLogIrrigation={onLogIrrigation}
+        irrigationLogs={irrigationLogs}
+        farmAreaHectares={activeFarm.areaHectares}
+      />
 
       {/* ================== Smart crop recommendation ================== */}
       <SowingAdvisorCard

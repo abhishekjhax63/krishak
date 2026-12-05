@@ -12,16 +12,23 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+        includeAssets: [
+          'icon.svg',
+          'krishak-logo.svg',
+          'krishak-mark.svg',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+        ],
         manifest: {
-          id: '/',
-          name: 'KRISHAK — कृषक | Agricultural Intelligence',
+          id: '/app',
+          name: 'KRISHAK',
           short_name: 'KRISHAK',
           description: 'One Platform. Every Farmer. Every Field. Bilingual AgriTech intelligence ecosystem.',
-          theme_color: '#082E20',
-          background_color: '#F7F5EF',
+          theme_color: '#103D2D',
+          background_color: '#FFFFFF',
           display: 'standalone',
-          start_url: '/',
+          start_url: '/app',
           scope: '/',
           icons: [
             {

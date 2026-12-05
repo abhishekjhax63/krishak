@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Camera, Check, ScanLine, Sparkles, Upload } from 'lucide-react';
 import type { CropScreeningRecord, FarmRecord } from '../services/demoData';
@@ -42,6 +42,12 @@ export const CropCareView: React.FC<CropCareViewProps> = ({
   const [latestResult, setLatestResult] = useState<CropScreeningRecord | null>(
     screenings[0] ?? null
   );
+
+  // Follow the farm context engine: switching the active field updates the
+  // crop being scanned to that field's real recorded crop.
+  useEffect(() => {
+    setCropType(activeFarm.cropType);
+  }, [activeFarm.id, activeFarm.cropType]);
 
   const handleFileChange = (file: File | undefined) => {
     if (!file) return;

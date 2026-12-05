@@ -16,11 +16,10 @@ import {
 } from 'lucide-react';
 import type { FarmRecord } from '../services/demoData';
 import {
-  calculatePolygonAreaHectares,
-  createDefaultRectangleAroundPoint,
   isValidCoordinates,
   type LatLngPoint,
 } from '../utils/geo';
+import { validateBoundary } from '../utils/geometry';
 import type { DrainageCondition } from '../utils/riskEngine';
 import { SOIL_TYPE_OPTIONS, convertAreaToHectares } from '../utils/sowingAdvisor';
 import { FarmMapPanel } from './FarmMapPanel';
@@ -132,11 +131,6 @@ export const FarmsManagerView: React.FC<FarmsManagerViewProps> = ({
 
   const openNewForm = () => {
     const cleanOwner = (farmerName || activeFarm.farmerName).replace(' (Demo)', '').trim();
-    const initialBoundary = createDefaultRectangleAroundPoint(
-      activeFarm.centerLat,
-      activeFarm.centerLng,
-      2.0
-    );
     setEditingId(null);
     setError(null);
     setSuccessMsg(null);
@@ -157,7 +151,9 @@ export const FarmsManagerView: React.FC<FarmsManagerViewProps> = ({
       cropType: 'Wheat',
       plantingDate: new Date().toISOString().slice(0, 10),
       cropStage: 'Vegetative / Tillering',
-      areaHectares: String(calculatePolygonAreaHectares(initialBoundary) || 2.0),
+      // Area starts at 0 — it is computed from the boundary the farmer draws,
+      // never invented from a placeholder square (Phase 1 / Phase 5).
+      areaHectares: '0',
       irrigationMethod: 'Canal + Borewell',
       drainageCondition: 'MODERATE',
       expectedYieldQuintalsPerHa: '45',
@@ -263,10 +259,27 @@ export const FarmsManagerView: React.FC<FarmsManagerViewProps> = ({
 
     const existing = editingId ? farms.find((x) => x.id === editingId) : null;
     const now = new Date().toISOString();
-    const resolvedBoundary =
-      draftBoundary.length >= 3
-        ? draftBoundary
-        : createDefaultRectangleAroundPoint(lat, lng, area);
+
+    // Phase 1 / Phase 3 — never save an arbitrary or invalid boundary. The
+    // farmer must have drawn a valid polygon (>= 3 points, no self-crossing).
+    if (draftBoundary.length < 3) {
+      setError(
+        language === 'hi'
+          ? 'कृपया मानचित्र पर अपने खेत की सीमा बनाएँ (कम से कम 3 कोने)। कोई वर्ग अपने-आप नहीं बनाया जाता।'
+          : 'Please draw your field boundary on the map (at least 3 corners). No square is auto-created.'
+      );
+      return;
+    }
+    const boundaryCheck = validateBoundary(draftBoundary);
+    if (!boundaryCheck.valid) {
+      setError(
+        language === 'hi'
+          ? `सीमा अमान्य है: ${boundaryCheck.reasonHi} कृपया सुधारें।`
+          : `Boundary is invalid: ${boundaryCheck.reasonEn} Please fix it before saving.`
+      );
+      return;
+    }
+    const resolvedBoundary = draftBoundary;
 
     const record: FarmRecord = {
       id: existing ? existing.id : `farm-${Date.now()}`,

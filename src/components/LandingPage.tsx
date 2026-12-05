@@ -1,16 +1,6 @@
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react';
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import {
-  CLOUD,
-  CROP,
-  LAND,
-  LANDSCAPE,
-  MOUNTAINS_FAR,
-  MOUNTAINS_MID,
-  SKY,
-  WEATHER,
-} from './krishak/assets';
-import { BirdFlock } from './krishak/Birds';
+import { motion, useScroll, useTransform, type MotionValue } from 'motion/react';
+import { useRef } from 'react';
+import { CLOUD, CROP, LAND, LANDSCAPE, WEATHER } from './krishak/assets';
 import { CardCarousel, type CarouselCard } from './krishak/CardCarousel';
 import { LandingNavbar } from './krishak/LandingNavbar';
 import { Wordmark } from './krishak/Logo';
@@ -18,187 +8,46 @@ import { ShinyButton } from './krishak/ShinyButton';
 import { VoiceOrbPreview } from './krishak/VoiceOrbPreview';
 import { landingCopy, type LandLang } from './krishak/landingCopy';
 
-// ---------------------------------------------------------------------------
-// CINEMATIC HERO — a real valley assembled from independent photographic planes.
-//
-// Every layer is its own <img> in its own plane. The ONLY transform ever applied
-// to the photography is a natural vertical translation (parallax) plus one
-// small *uniform* scale for edge safety — never a scaleY compression, rotateX
-// perspective, skew or a duplicated landscape plate. The farmland therefore
-// keeps its true photographic proportions at every scroll position.
-//
-// Planes, back → front:
-//   1  sky plate            natural blue sky
-//   2  distant clouds       small, slow, high above the horizon
-//   3  far mountain range   hazy, the slowest-moving terrain
-//   4  bird flock           animated SVG silhouettes, sky band only
-//   5  mountain clouds      soft, nesting between the ridges
-//   6  midground mountains  darker ridges, faster than the far range
-//   7  farmland plate       the original landscape — geometrically stable
-//   8  foreground clouds    larger, bottom corners only
-//   9  headline + copy
-//  10  floating glass navbar (rendered by <LandingNavbar/>)
-//
-// Each terrain plate is revealed through a soft vertical mask, so time spent
-// travelling through the valley shows no rectangular boundary — the plates
-// share the same sky, so the masks dissolve into genuine atmospheric haze.
-// ---------------------------------------------------------------------------
-
-const FAR_MASK = 'linear-gradient(to bottom, transparent 39%, black 58%)';
-const MID_MASK = 'linear-gradient(to bottom, transparent 31%, black 50%)';
-const FIELD_MASK = 'linear-gradient(to bottom, transparent 44%, black 52%)';
-
-type CloudPlane = 'far' | 'mid' | 'near';
-
-type CloudSpec = {
-  id: string;
-  plane: CloudPlane;
-  cls: string;
-  drift: string;
-  opacity: number;
-  flip?: boolean;
-};
-
-// Clouds are deliberately kept out of the centre of the frame so the headline
-// band (upper-middle) is never covered, and each plane drifts at its own speed.
-const HERO_CLOUDS: CloudSpec[] = [
-  { id: 'd1', plane: 'far', cls: 'left-[3%] top-[8%] w-[13%] min-w-[88px]', drift: '78s', opacity: 0.5 },
-  { id: 'd2', plane: 'far', cls: 'right-[5%] top-[6%] w-[11%] min-w-[78px]', drift: '92s', opacity: 0.44, flip: true },
-  { id: 'd3', plane: 'far', cls: 'right-[30%] top-[13%] w-[8%] min-w-[58px]', drift: '104s', opacity: 0.36 },
-  { id: 'm1', plane: 'mid', cls: '-left-[1%] top-[23%] w-[18%] min-w-[120px]', drift: '70s', opacity: 0.5 },
-  { id: 'm2', plane: 'mid', cls: '-right-[1%] top-[26%] w-[16%] min-w-[110px]', drift: '76s', opacity: 0.46, flip: true },
-  { id: 'f1', plane: 'near', cls: '-left-[13%] bottom-[-10%] w-[33%] min-w-[260px]', drift: '60s', opacity: 0.88 },
-  { id: 'f2', plane: 'near', cls: '-right-[14%] bottom-[-12%] w-[34%] min-w-[270px]', drift: '66s', opacity: 0.88, flip: true },
+// Cloud clusters, copied from the approved Lovable homepage: three depth planes
+// (far / middle / foreground) that live only in the bottom corners and along the
+// bottom edge, so the central landscape and the headline band (top 30%) stay
+// completely clear.
+const heroClouds = [
+  { id: 'far-l', cls: '-left-[8%] bottom-[16%] w-[34%] min-w-[260px]', speed: 1, drift: '40s', opacity: 0.55, blur: 'blur(1.5px) brightness(0.97)' },
+  { id: 'far-r', cls: '-right-[6%] bottom-[18%] w-[30%] min-w-[240px]', speed: 1, drift: '46s', opacity: 0.5, blur: 'blur(1.5px) brightness(0.97)', flip: true },
+  { id: 'mid-l', cls: '-left-[16%] bottom-[0%] w-[46%] min-w-[340px]', speed: 2, drift: '32s', opacity: 0.85, blur: 'blur(0.5px)' },
+  { id: 'mid-r', cls: '-right-[18%] bottom-[-2%] w-[48%] min-w-[350px]', speed: 2, drift: '36s', opacity: 0.85, blur: 'blur(0.5px)', flip: true },
+  { id: 'near-l', cls: '-left-[20%] bottom-[-16%] w-[56%] min-w-[420px]', speed: 3, drift: '28s', opacity: 1, blur: 'none' },
+  { id: 'near-r', cls: '-right-[22%] bottom-[-18%] w-[58%] min-w-[430px]', speed: 3, drift: '30s', opacity: 1, blur: 'none', flip: true },
 ];
-
-const cloudsFor = (plane: CloudPlane) => HERO_CLOUDS.filter((c) => c.plane === plane);
-
-// The two heavy foreground clouds are dropped on small screens to save fill rate.
-const NEAR_CLOUDS_DESKTOP = cloudsFor('near');
-
-function CloudPlaneLayer({ items, y }: { items: CloudSpec[]; y: MotionValue<string> }) {
-  return (
-    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-      {items.map((c) => (
-        <motion.div key={c.id} style={{ y }} className={`absolute ${c.cls}`}>
-          <img
-            src={CLOUD}
-            alt=""
-            draggable={false}
-            decoding="async"
-            style={{ ['--drift' as string]: c.drift, opacity: c.opacity }}
-            className={`cloud-drift w-full select-none ${c.flip ? '-scale-x-100' : ''}`}
-          />
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-/** True on phones / coarse-pointer devices, where layered animation is trimmed. */
-function useCompactHero() {
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px), (pointer: coarse)');
-    const sync = () => setCompact(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return compact;
-}
-
-/** Pauses every CSS-driven hero animation while the hero is off-screen. */
-function useHeroInView(ref: RefObject<HTMLElement | null>) {
-  const [inView, setInView] = useState(true);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return inView;
-}
 
 function Hero({ language }: { language: LandLang }) {
   const t = landingCopy[language];
   const ref = useRef<HTMLElement>(null);
-  const compact = useCompactHero();
-  const inView = useHeroInView(ref);
-  const reduce = useReducedMotion();
-  // 'end end' ties the progress to the moment the sticky hero releases, so the
-  // whole cinematic journey plays while the valley is still pinned in view.
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] });
-
-  // Natural vertical translation only — the terrain never changes shape.
-  const skyY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-4%']);
-  const farCloudY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-14%']);
-  const farY = useTransform(p, [0, 1], reduce ? ['-38%', '-38%'] : ['-38%', '-45%']);
-  const midCloudY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-38%']);
-  const midY = useTransform(p, [0, 1], reduce ? ['-13%', '-13%'] : ['-13%', '-22%']);
-  const fieldY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-3%']);
-  const nearCloudY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-16%']);
-  const textY = useTransform(p, [0, 1], reduce ? ['0%', '0%'] : ['0%', '-62%']);
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end start'] });
+  const sky = useTransform(p, [0, 1], ['0%', '-8%']);
+  const fields = useTransform(p, [0, 1], ['0%', '-22%']);
+  const text = useTransform(p, [0, 1], ['0%', '-70%']);
+  const cloudFar = useTransform(p, [0, 1], ['0%', '-25%']);
+  const cloudMid = useTransform(p, [0, 1], ['0%', '-55%']);
+  const cloudNear = useTransform(p, [0, 1], ['0%', '-95%']);
 
   return (
-    <section ref={ref} id="top" className="relative h-[200vh]">
-      <div className={`sticky top-0 h-screen overflow-hidden ${inView ? '' : 'kr-hero--paused'}`}>
-        {/* 1 — natural blue sky */}
+    <section ref={ref} id="top" className="relative h-[150vh]">
+      <div className="sticky top-0 h-screen overflow-hidden">
         <motion.img
-          src={SKY}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-          style={{ y: skyY, scale: 1.08 }}
-          className="absolute inset-0 size-full object-cover object-center"
-        />
-
-        {/* 2 — distant clouds above the horizon */}
-        <CloudPlaneLayer items={cloudsFor('far')} y={farCloudY} />
-
-        {/* 3 — hazy distant mountain range */}
-        {!compact && (
-          <motion.img
-            src={MOUNTAINS_FAR}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            style={{ y: farY, scale: 1.06, maskImage: FAR_MASK, WebkitMaskImage: FAR_MASK }}
-            className="absolute inset-0 size-full object-cover object-center"
-          />
-        )}
-
-        {/* 4 — the flock crossing the sky */}
-        <BirdFlock compact={compact} />
-
-        {/* 5 — soft clouds nesting between the ridges */}
-        <CloudPlaneLayer items={cloudsFor('mid')} y={midCloudY} />
-
-        {/* 6 — darker midground ridges */}
-        <motion.img
-          src={MOUNTAINS_MID}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-          style={{ y: midY, scale: 1.06, maskImage: MID_MASK, WebkitMaskImage: MID_MASK }}
-          className="absolute inset-0 size-full object-cover object-center"
-        />
-
-        {/* 7 — the original agricultural landscape, held geometrically stable */}
-        <motion.img
+          style={{ y: sky, scale: 1.18 }}
           src={LANDSCAPE}
-          alt="Lush green terraced Indian farmland beneath layered mountain ridges under a blue sky"
-          draggable={false}
-          style={{ y: fieldY, scale: 1.04, maskImage: FIELD_MASK, WebkitMaskImage: FIELD_MASK }}
-          className="absolute inset-0 size-full object-cover object-center"
+          alt=""
+          className="absolute inset-0 size-full object-cover object-top [mask-image:linear-gradient(to_bottom,black_60%,transparent_75%)]"
         />
-
-        {/* 8 — larger foreground clouds, kept to the bottom corners */}
-        <CloudPlaneLayer items={compact ? cloudsFor('near').slice(0, 1) : NEAR_CLOUDS_DESKTOP} y={nearCloudY} />
-
-        {/* 9 — headline + supporting copy */}
-        <motion.div style={{ y: textY }} className="absolute inset-x-0 top-[30%] z-40 px-5 text-center sm:top-[31%]">
+        <motion.img
+          style={{ y: fields, scale: 1.18 }}
+          src={LANDSCAPE}
+          alt="Lush green terraced Indian farmland with mountains under a blue sky"
+          className="absolute inset-0 size-full object-cover object-top [mask-image:linear-gradient(to_bottom,transparent_55%,black_68%)]"
+        />
+        <motion.div style={{ y: text }} className="absolute inset-x-0 top-[30%] z-40 px-5 text-center sm:top-[31%]">
           <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[150%] w-[min(900px,100%)] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,oklch(0.26_0.05_162/0.2),transparent)]" />
           <h1 className="text-shadow-hero overflow-hidden pb-[0.08em] text-[clamp(2.75rem,10vw,8.75rem)] font-semibold leading-[0.95] tracking-[-0.065em] text-on-image">
             <motion.span
@@ -220,7 +69,24 @@ function Hero({ language }: { language: LandLang }) {
             {t.heroSub}
           </motion.p>
         </motion.div>
-
+        {/* clouds: distant, middle and foreground layers kept to the corners */}
+        <div className="pointer-events-none absolute inset-0 z-20">
+          {heroClouds.map((c) => (
+            <motion.div
+              key={c.id}
+              style={{ y: c.speed === 1 ? cloudFar : c.speed === 2 ? cloudMid : cloudNear }}
+              className={`absolute ${c.cls}`}
+            >
+              <img
+                src={CLOUD}
+                alt=""
+                decoding="async"
+                className={`cloud-drift w-full ${c.flip ? '-scale-x-100' : ''}`}
+                style={{ ['--drift' as string]: c.drift, opacity: c.opacity, filter: c.blur }}
+              />
+            </motion.div>
+          ))}
+        </div>
         <a
           href="#features"
           className="absolute bottom-8 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-forest"
@@ -235,30 +101,26 @@ function Hero({ language }: { language: LandLang }) {
   );
 }
 
-// Field outline expressed in the source photo's own pixel grid (land_aerial.jpg
-// is 896x1200). The SVG uses the same viewBox, so the boundary stays aligned to
-// the photographed field at every screen size.
-const FIELD = 'M330 432 L470 424 L566 448 L556 700 L470 772 L338 748 Z';
+// Field outline expressed in the source plate's own pixel grid.
+const FIELD = 'M350 413 L441 420 L441 543 L395 532 L345 517 L312 503 L298 484 L295 462 L305 438 L325 420 Z';
 const VERTICES: [number, number][] = [
-  [330, 432],
-  [470, 424],
-  [566, 448],
-  [338, 748],
-  [556, 700],
+  [350, 413],
+  [441, 420],
+  [441, 543],
+  [345, 517],
+  [298, 484],
+  [305, 438],
 ];
 
 function FieldSelection({ p, label }: { p: MotionValue<number>; label: string }) {
   const pathLength = useTransform(p, [0.22, 0.42], [0, 1]);
   const fill = useTransform(p, [0.38, 0.48], [0, 0.16]);
   const dots = useTransform(p, [0.4, 0.46], [0, 1]);
-  const scan = useTransform(p, [0.42, 0.62], [440, 730]);
-  const clip = useTransform(p, [0.44, 0.52], [
-    'inset(0 100% 0 0 round 999px)',
-    'inset(0 0% 0 0 round 999px)',
-  ]);
+  const scan = useTransform(p, [0.42, 0.62], [405, 548]);
+  const clip = useTransform(p, [0.44, 0.52], ['inset(0 100% 0 0 round 999px)', 'inset(0 0% 0 0 round 999px)']);
   return (
     <>
-      <svg viewBox="0 0 896 1200" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden="true">
+      <svg viewBox="0 0 512 1024" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden="true">
         <defs>
           <clipPath id="field-clip">
             <path d={FIELD} />
@@ -273,7 +135,7 @@ function FieldSelection({ p, label }: { p: MotionValue<number>; label: string })
         </defs>
         <motion.path d={FIELD} fill="#B8F568" style={{ fillOpacity: fill }} />
         <g clipPath="url(#field-clip)">
-          <motion.rect x="345" width="200" height="20" fill="url(#scan-grad)" style={{ y: scan }} />
+          <motion.rect x="280" width="180" height="22" fill="url(#scan-grad)" style={{ y: scan }} />
         </g>
         <motion.path
           d={FIELD}
@@ -286,11 +148,11 @@ function FieldSelection({ p, label }: { p: MotionValue<number>; label: string })
           style={{ pathLength, opacity: 0.55 }}
         />
         <motion.path d={FIELD} fill="none" stroke="#B8F568" strokeWidth="2" strokeLinejoin="round" style={{ pathLength }} />
-        {VERTICES.map(([x, yy]) => (
+        {VERTICES.map(([x, y]) => (
           <motion.circle
-            key={`${x}-${yy}`}
+            key={`${x}-${y}`}
             cx={x}
-            cy={yy}
+            cy={y}
             r="3.2"
             fill="var(--forest-deep)"
             stroke="#B8F568"
@@ -301,7 +163,7 @@ function FieldSelection({ p, label }: { p: MotionValue<number>; label: string })
       </svg>
       <motion.span
         style={{ clipPath: clip }}
-        className="glass-nav absolute left-1/2 top-[36%] flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold text-forest-deep sm:left-[58%]"
+        className="glass-nav absolute left-1/2 top-[30%] flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold text-forest-deep sm:left-[56%]"
       >
         <span className="size-2 rounded-full bg-lime shadow-[0_0_10px_var(--lime)]" />
         {label}
@@ -317,7 +179,6 @@ function Story({
   img,
   flip,
   plot,
-  aspect = 'aspect-[4/5]',
   onExplore,
   labels,
 }: {
@@ -327,16 +188,12 @@ function Story({
   img: string;
   flip?: boolean;
   plot?: boolean;
-  aspect?: string;
   onExplore: () => void;
   labels: { preview: string; exploreLand: string; selected: string; illustrative: string };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const clip = useTransform(p, [0.05, 0.36], [
-    'inset(18% 18% 18% 18% round 48px)',
-    'inset(0% 0% 0% 0% round 32px)',
-  ]);
+  const clip = useTransform(p, [0.05, 0.36], ['inset(18% 18% 18% 18% round 48px)', 'inset(0% 0% 0% 0% round 32px)']);
   const y = useTransform(p, [0, 1], ['-6%', '6%']);
   const textY = useTransform(p, [0.1, 0.4], [90, 0]);
   return (
@@ -347,7 +204,8 @@ function Story({
       }`}
     >
       <div>
-        <motion.div style={{ clipPath: clip }} className={`relative ${aspect} overflow-hidden rounded-[32px] shadow-card`}>
+        <motion.div style={{ clipPath: clip }} className="relative aspect-[4/5] overflow-hidden rounded-[32px] shadow-card">
+          {/* image and field overlay move together, sharing one coordinate system */}
           <motion.div style={{ y, scale: 1.14 }} className="absolute inset-0">
             <img src={img} alt="" loading="lazy" className="size-full object-cover" />
             {plot && <FieldSelection p={p} label={labels.selected} />}
@@ -411,20 +269,20 @@ export function LandingPage({
       />
       <Hero language={language} />
       <section id="features" className="relative z-10 -mt-[20vh] bg-background px-4 pb-20 pt-10 md:pb-28">
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-2px)] h-[24vh] overflow-hidden" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(100%-2px)] h-[42vh] overflow-x-clip" aria-hidden="true">
           <img
             src={CLOUD}
             alt=""
-            className="cloud-drift absolute -left-[13%] bottom-[-40%] w-[50%] min-w-[360px] max-w-none opacity-45"
-            style={{ ['--drift' as string]: '64s' }}
+            className="cloud-drift absolute -left-[12%] bottom-[-38%] w-[124%] min-w-[820px] max-w-none"
+            style={{ ['--drift' as string]: '52s' }}
           />
           <img
             src={CLOUD}
             alt=""
-            className="cloud-drift absolute -right-[15%] bottom-[-48%] w-[46%] min-w-[340px] max-w-none -scale-x-100 opacity-38"
-            style={{ ['--drift' as string]: '76s' }}
+            className="cloud-drift absolute -left-[4%] bottom-[-55%] w-[112%] min-w-[760px] max-w-none -scale-x-100"
+            style={{ ['--drift' as string]: '44s' }}
           />
-          <div className="absolute inset-x-0 bottom-0 h-[54%] bg-gradient-to-t from-background to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-[38%] bg-gradient-to-t from-background to-transparent" />
         </div>
         <motion.h2
           initial={{ y: 70, clipPath: 'inset(0 0 100% 0)' }}
@@ -442,13 +300,11 @@ export function LandingPage({
           <ShinyButton onClick={onLogin}>{t.explore}</ShinyButton>
         </div>
       </section>
-
       <section id="about" className="overflow-hidden">
-        <Story kicker={t.s1k} title={t.s1t} body={t.s1b} img={LAND} plot aspect="aspect-[896/1200]" onExplore={onLogin} labels={labels} />
+        <Story kicker={t.s1k} title={t.s1t} body={t.s1b} img={LAND} plot onExplore={onLogin} labels={labels} />
         <Story kicker={t.s2k} title={t.s2t} body={t.s2b} img={CROP} flip onExplore={onLogin} labels={labels} />
         <Story kicker={t.s3k} title={t.s3t} body={t.s3b} img={WEATHER} onExplore={onLogin} labels={labels} />
       </section>
-
       <section className="px-4 pb-6">
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] px-6 py-24 text-center">
           <img src={LANDSCAPE} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
@@ -464,13 +320,11 @@ export function LandingPage({
           </div>
         </div>
       </section>
-
       <footer className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-muted-foreground sm:flex-row">
         <Wordmark />
         <p>{t.footer}</p>
         <p>© 2026 KRISHAK. {t.rights}</p>
       </footer>
-
       <VoiceOrbPreview language={language} onStart={onSignup} />
     </div>
   );

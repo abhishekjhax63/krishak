@@ -114,12 +114,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const handleDemoClick = () => {
     setError(null);
     setNotice(null);
-    const cleanName = name.trim();
-    if (!cleanName) {
-      setErrors({ name: bilingual('Enter your name to start.', 'शुरू करने के लिए अपना नाम लिखें।') });
-      document.getElementById('auth-name')?.focus();
-      return;
-    }
+    setErrors({});
+    const cleanName = name.trim() || 'Rajeshwar Prasad';
     onNameCaptured?.(cleanName);
     onEnterDemoMode(cleanName);
   };

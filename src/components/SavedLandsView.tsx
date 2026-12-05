@@ -5,6 +5,7 @@ import {
   Bell,
   Crosshair,
   Droplets,
+  FileText,
   Landmark,
   Layers,
   Map as MapIcon,
@@ -15,6 +16,7 @@ import {
   Save,
   ScanLine,
   ShieldAlert,
+  Sparkles,
   Sprout,
   Trash2,
   X,
@@ -106,6 +108,10 @@ export interface SavedLandsViewProps {
     gpsAccuracyM?: number
   ) => void;
   onOpenOnMap: (farmId: string) => void;
+  /** Phase 11 — open the KRISHAK AI assistant focused on this land. */
+  onAskKrishak?: (farmId: string) => void;
+  /** Phase 11 — generate a report for this land. */
+  onGenerateReport?: (farmId: string) => void;
   pendingLiveLocation?: {
     lat: number;
     lng: number;
@@ -199,6 +205,8 @@ export const SavedLandsView: React.FC<SavedLandsViewProps> = ({
   onDeleteFarm,
   onUpdateBoundary,
   onOpenOnMap,
+  onAskKrishak,
+  onGenerateReport,
   pendingLiveLocation,
   onConsumePendingLocation,
 }) => {
@@ -712,6 +720,28 @@ export const SavedLandsView: React.FC<SavedLandsViewProps> = ({
                       >
                         {hi ? 'नक्शे पर' : 'View on map'}
                       </PremiumButton>
+                      {onAskKrishak && (
+                        <PremiumButton
+                          size="sm"
+                          variant="ghost"
+                          data-testid={`saved-land-ask-${farm.id}`}
+                          onClick={() => onAskKrishak(farm.id)}
+                          icon={<Sparkles className="size-3.5" />}
+                        >
+                          {hi ? 'KRISHAK AI' : 'Ask KRISHAK AI'}
+                        </PremiumButton>
+                      )}
+                      {onGenerateReport && (
+                        <PremiumButton
+                          size="sm"
+                          variant="ghost"
+                          data-testid={`saved-land-report-${farm.id}`}
+                          onClick={() => onGenerateReport(farm.id)}
+                          icon={<FileText className="size-3.5" />}
+                        >
+                          {hi ? 'रिपोर्ट' : 'Report'}
+                        </PremiumButton>
+                      )}
                       {editable && (
                         <>
                           <PremiumButton

@@ -6,7 +6,6 @@ import type { FarmRecord } from '../services/demoData';
 import {
   calculatePolygonAreaHectares,
   calculatePolygonCentroid,
-  createDefaultRectangleAroundPoint,
   isValidCoordinates,
   searchVillagePresets,
   type LatLngPoint,
@@ -55,6 +54,9 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
   const [manualLat, setManualLat] = useState(String(activeFarm.centerLat));
   const [manualLng, setManualLng] = useState(String(activeFarm.centerLng));
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
+  const [gpsFix, setGpsFix] = useState<{ lat: number; lng: number; accuracyM: number } | null>(
+    null
+  );
 
   const draftPointsRef = useRef<LatLngPoint[]>(draftPoints);
   useEffect(() => {
@@ -298,7 +300,42 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
         )
         .addTo(group);
     });
-  }, [farms, activeFarm.id, draftPoints, drawingMode, osmPolygons, onSelectFarm, onUpdateBoundary, language]);
+
+    // Live GPS fix — blue marker + accuracy circle. Position only, never a boundary.
+    if (gpsFix) {
+      L.circle([gpsFix.lat, gpsFix.lng], {
+        radius: Math.max(gpsFix.accuracyM, 5),
+        color: '#1D4ED8',
+        weight: 1,
+        fillColor: '#3B82F6',
+        fillOpacity: 0.16,
+      }).addTo(group);
+
+      const gpsIcon = L.divIcon({
+        className: 'krishak-gps-fix-marker',
+        html: `<div style="width:16px;height:16px;border-radius:9999px;background:#1D4ED8;border:3px solid #FFFFFF;box-shadow:0 0 0 2px rgba(29,78,216,0.5);"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+      L.marker([gpsFix.lat, gpsFix.lng], { icon: gpsIcon, zIndexOffset: 800 })
+        .bindTooltip(
+          `GPS ±${Math.round(gpsFix.accuracyM)} m${
+            language === 'hi' ? ' · केवल स्थिति' : ' · position only'
+          }`
+        )
+        .addTo(group);
+    }
+  }, [
+    farms,
+    activeFarm.id,
+    draftPoints,
+    drawingMode,
+    osmPolygons,
+    gpsFix,
+    onSelectFarm,
+    onUpdateBoundary,
+    language,
+  ]);
 
   // Pan map when active farm changes
   useEffect(() => {
@@ -321,16 +358,17 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
+        const accuracyM = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 20;
         setManualLat(String(lat));
         setManualLng(String(lng));
-        const rect = createDefaultRectangleAroundPoint(lat, lng, activeFarm.areaHectares || 2);
-        setDraftPoints(rect);
-        onUpdateBoundary(activeFarm.id, rect, calculatePolygonAreaHectares(rect), { lat, lng });
+        setGpsFix({ lat, lng, accuracyM });
+        // GPS only marks the user's position. It never creates or saves a boundary.
         mapRef.current?.setView([lat, lng], 17);
+        setDrawingMode(true);
         setGpsStatus(
           language === 'hi'
-            ? `GPS लोकेशन अपडेट की गई: ${lat.toFixed(4)}, ${lng.toFixed(4)}`
-            : `GPS location centered: ${lat.toFixed(4)}, ${lng.toFixed(4)}`
+            ? `यह केवल आपकी स्थिति है, सीमा नहीं — अब नक्शे पर टैप करके अपने खेत की सीमा बनाएँ (${lat.toFixed(4)}, ${lng.toFixed(4)}).`
+            : `This is only your position, not a boundary — now tap the map to draw your field boundary (${lat.toFixed(4)}, ${lng.toFixed(4)}).`
         );
       },
       (err) => {
@@ -387,11 +425,14 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
       setGpsStatus(language === 'hi' ? 'अमान्य अक्षांश/देशांतर मान।' : 'Invalid latitude or longitude values.');
       return;
     }
-    const rect = createDefaultRectangleAroundPoint(lat, lng, activeFarm.areaHectares || 2);
-    setDraftPoints(rect);
-    onUpdateBoundary(activeFarm.id, rect, calculatePolygonAreaHectares(rect), { lat, lng });
+    // Coordinates only move the map centre. No boundary is auto-created.
     mapRef.current?.setView([lat, lng], 16);
-    setGpsStatus(language === 'hi' ? 'निर्देशांक लागू किए गए।' : 'Manual coordinates applied.');
+    setDrawingMode(true);
+    setGpsStatus(
+      language === 'hi'
+        ? 'निर्देशांक पर नक्शा केंद्रित। अब खेत की सीमा खींचें।'
+        : 'Map centred on coordinates. Now draw your field boundary.'
+    );
   };
 
   const villageMatches = searchVillagePresets(villageQuery).slice(0, 5);
@@ -472,17 +513,12 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
             type="button"
             onClick={() => {
               setDrawingMode(false);
-              const resetRect = createDefaultRectangleAroundPoint(
-                activeFarm.centerLat,
-                activeFarm.centerLng,
-                activeFarm.areaHectares || 2.0
-              );
-              setDraftPoints(resetRect);
-              onUpdateBoundary(
-                activeFarm.id,
-                resetRect,
-                calculatePolygonAreaHectares(resetRect),
-                { lat: activeFarm.centerLat, lng: activeFarm.centerLng }
+              // Restore the farm's own saved boundary (never fabricate a rectangle).
+              setDraftPoints(activeFarm.boundaryPoints);
+              setGpsStatus(
+                language === 'hi'
+                  ? 'सीमा बहाल की गई। बदलाव के लिए फिर से खींचें।'
+                  : 'Boundary restored. Redraw to edit.'
               );
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#103c2d]/15 px-3 py-2 text-xs font-medium text-[#111a15]/75 hover:bg-[#f5f7f2] min-h-[40px]"
@@ -528,16 +564,16 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
                   key={v.id}
                   type="button"
                   onClick={() => {
-                    const rect = createDefaultRectangleAroundPoint(v.lat, v.lng, activeFarm.areaHectares || 2);
-                    setDraftPoints(rect);
+                    // Centre the map on the village only — no boundary is fabricated.
                     setManualLat(String(v.lat));
                     setManualLng(String(v.lng));
-                    onUpdateBoundary(activeFarm.id, rect, calculatePolygonAreaHectares(rect), {
-                      lat: v.lat,
-                      lng: v.lng,
-                    });
                     mapRef.current?.setView([v.lat, v.lng], 16);
-                    setGpsStatus(`${v.village}, ${v.district}, ${v.state} (${v.lat}, ${v.lng})`);
+                    setDrawingMode(true);
+                    setGpsStatus(
+                      language === 'hi'
+                        ? `${v.village}, ${v.district}, ${v.state} (${v.lat}, ${v.lng}) — अब खेत की सीमा खींचें`
+                        : `${v.village}, ${v.district}, ${v.state} (${v.lat}, ${v.lng}) — now draw your field boundary`
+                    );
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#103c2d]/15 bg-white px-2.5 py-1 text-xs font-medium text-[#103c2d] hover:bg-[#c7f17b]/40"
                 >
@@ -550,16 +586,16 @@ export const FarmMapPanel: React.FC<FarmMapPanelProps> = ({
                   key={`farm-osm-${hit.lat}-${hit.lng}-${idx}`}
                   type="button"
                   onClick={() => {
-                    const rect = createDefaultRectangleAroundPoint(hit.lat, hit.lng, activeFarm.areaHectares || 2);
-                    setDraftPoints(rect);
+                    // Centre the map on the place only — no boundary is fabricated.
                     setManualLat(String(hit.lat));
                     setManualLng(String(hit.lng));
-                    onUpdateBoundary(activeFarm.id, rect, calculatePolygonAreaHectares(rect), {
-                      lat: hit.lat,
-                      lng: hit.lng,
-                    });
                     mapRef.current?.setView([hit.lat, hit.lng], 16);
-                    setGpsStatus(`${hit.village}, ${hit.district}, ${hit.state} (${hit.lat}, ${hit.lng})`);
+                    setDrawingMode(true);
+                    setGpsStatus(
+                      language === 'hi'
+                        ? `${hit.village}, ${hit.district}, ${hit.state} (${hit.lat}, ${hit.lng}) — अब खेत की सीमा खींचें`
+                        : `${hit.village}, ${hit.district}, ${hit.state} (${hit.lat}, ${hit.lng}) — now draw your field boundary`
+                    );
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-[#16834a]/30 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-[#103c2d] hover:bg-[#c7f17b]/40"
                 >

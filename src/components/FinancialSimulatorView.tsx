@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Calculator, Download, Save } from 'lucide-react';
@@ -40,6 +40,21 @@ export const FinancialSimulatorView: React.FC<FinancialSimulatorViewProps> = ({
   const [interventionCost, setInterventionCost] = useState(8500);
   const [residualLossPct, setResidualLossPct] = useState(10);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // Reset the scenario inputs to the newly selected field's real defaults when
+  // the active farm changes, so no previous field's figures leak across.
+  useEffect(() => {
+    setScenarioName(`${activeFarm.village} Drainage & Bund Mitigation`);
+    setAreaHectares(activeFarm.areaHectares);
+    setExpectedYield(activeFarm.expectedYieldQuintalsPerHa);
+    setExpectedPrice(activeFarm.expectedPricePerQuintal);
+  }, [
+    activeFarm.id,
+    activeFarm.village,
+    activeFarm.areaHectares,
+    activeFarm.expectedYieldQuintalsPerHa,
+    activeFarm.expectedPricePerQuintal,
+  ]);
 
   const output = useMemo(
     () =>

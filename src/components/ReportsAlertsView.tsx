@@ -7,7 +7,7 @@ import type { RiskAssessmentResult } from '../utils/riskEngine';
 import { calculateFinancialScenario } from '../utils/financialSimulator';
 import { exportBilingualFarmReportPdf } from '../services/reportPdf';
 import { formatKhataKhesraTag, formatKhataKhesraTagHi } from '../utils/plotAlerts';
-import type { SowingPlanResult } from '../utils/sowingAdvisor';
+import { describeFitBand, type SowingPlanResult } from '../utils/sowingAdvisor';
 import {
   Chip,
   EmptyState,
@@ -123,8 +123,8 @@ export const ReportsAlertsView: React.FC<ReportsAlertsViewProps> = ({
     const topRec = sowingPlan?.recommendations[0];
     const topSowingText = topRec
       ? targetLang === 'hi'
-        ? `${topRec.nameHi} (${topRec.fitScore}% उपयुक्त, बीज दर ${topRec.seedRateKgPerHa} किग्रा/हेक्टेयर)`
-        : `${topRec.nameEn} (${topRec.fitScore}% match, seed rate ${topRec.seedRateKgPerHa} kg/ha)`
+        ? `${topRec.nameHi} (${describeFitBand(topRec.fitScore).labelHi}, बीज दर ${topRec.seedRateKgPerHa} किग्रा/हेक्टेयर)`
+        : `${topRec.nameEn} (${describeFitBand(topRec.fitScore).labelEn}, seed rate ${topRec.seedRateKgPerHa} kg/ha)`
       : null;
 
     exportBilingualFarmReportPdf({

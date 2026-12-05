@@ -222,105 +222,9 @@
   will-change: transform;
 }
 
-/* ==========================================================================
-   CINEMATIC HERO — flying birds
-   Lightweight animated SVG silhouettes driven purely by CSS transforms
-   (translate + scaleY), so the flock stays on the compositor and pauses
-   automatically whenever the hero leaves the viewport.
-   ========================================================================== */
-.kr-bird {
-  left: 0;
-  animation-name: kr-bird-cross;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-.kr-bird__arc {
-  animation-name: kr-bird-arc;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-.kr-bird__svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.kr-bird__wings {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation-name: kr-bird-flap;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  will-change: transform;
-}
-
-/* A slower, shallower beat so some birds mostly glide between wing movements. */
-.kr-bird__wings--glide {
-  animation-name: kr-bird-glide;
-}
-
-@keyframes kr-bird-cross {
-  from {
-    transform: translate3d(-16vw, 0, 0);
-  }
-  to {
-    transform: translate3d(116vw, 0, 0);
-  }
-}
-
-@keyframes kr-bird-arc {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -1.6vh, 0);
-  }
-}
-
-@keyframes kr-bird-flap {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.3);
-  }
-}
-
-@keyframes kr-bird-glide {
-  0%,
-  100% {
-    transform: scaleY(0.92);
-  }
-  50% {
-    transform: scaleY(0.6);
-  }
-}
-
-/* Pause every CSS-driven hero animation while the hero is off-screen. */
-.kr-hero--paused .cloud-drift,
-.kr-hero--paused .kr-bird,
-.kr-hero--paused .kr-bird__arc,
-.kr-hero--paused .kr-bird__wings {
-  animation-play-state: paused;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .cloud-drift,
-  .kr-bird,
-  .kr-bird__arc,
-  .kr-bird__wings {
+  .cloud-drift {
     animation: none !important;
-  }
-  /* Frozen mid-path the flock has no motion to read, so it is hidden entirely. */
-  .kr-birds {
-    display: none;
   }
 }
 
@@ -535,6 +439,26 @@
     --kr-premium-ink: #101d17;
     --kr-secondary-text: #52635a;
     --kr-soft-border: #dce5db;
+
+    /* ------------------------------------------------------------------
+       PHASE 4 — PREMIUM MOBILE APPLICATION TOKENS
+       The exact reference palette from the mobile transformation spec.
+       Additive on purpose: the cinematic website keeps its own palette,
+       while application surfaces (splash, bottom nav, app cards) read
+       these. Never introduce ad-hoc colours per screen.
+       ------------------------------------------------------------------ */
+    --kr-accent-lime: #a6e326;
+    --kr-accent-lime-hover: #94d318;
+    --kr-app-bg: #ffffff;
+    --kr-app-bg-secondary: #f7f8f5;
+    --kr-app-card: #f0f3ef;
+    --kr-app-text: #101b13;
+    --kr-app-text-secondary: #647168;
+    --kr-brand-forest: #103d2d;
+    --kr-harvest-gold: #c5a059;
+    --kr-app-border: #e4e8e1;
+    --kr-app-danger: #dc4545;
+    --kr-app-warning: #e9a23b;
 
     /* Meaningful disaster risk colours — preserved, never themed green. */
     --kr-risk-high: #dc2626;
@@ -1225,34 +1149,15 @@ button.kr-tab:hover {
 .kr-tab-icon {
   transition:
     transform 280ms var(--kr-ease),
-    background-color 220ms var(--kr-ease);
+    background-color 220ms var(--kr-ease),
+    color 200ms var(--kr-ease);
   will-change: transform;
 }
 
 .kr-tab[data-active='true'] .kr-tab-icon {
-  background-color: color-mix(in srgb, #16834a 12%, transparent);
-  transform: translateY(-1px) scale(1.06);
-}
-
-/* Sliding top accent that marks the active tab.
-   Uses ::before because a global shine sweep owns button::after. */
-.kr-tab::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 26px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: linear-gradient(90deg, #16834a, #c7f17b);
-  transform: translateX(-50%) scaleX(0);
-  transform-origin: center;
-  transition: transform 300ms var(--kr-ease);
-  z-index: 1;
-}
-
-.kr-tab[data-active='true']::before {
-  transform: translateX(-50%) scaleX(1);
+  background-color: var(--kr-accent-lime);
+  color: var(--kr-brand-forest);
+  transform: translateY(-1px) scale(1.04);
 }
 
 /* High contrast mode helper */
@@ -2163,5 +2068,95 @@ main .kr-module-root h1 {
 @media (prefers-reduced-motion: reduce) {
   .kr-meter__fill { animation: none; }
   .kr-scan::before { animation-duration: 5s; }
+}
+
+/* ==========================================================================
+   PHASE 13 — DARK GIS COMMAND CENTER SCOPE
+   Adding `.kr-command` to a subtree remaps the internal design-system surface
+   tokens to a dark navy/graphite palette. Every existing card, chip, field and
+   label that already reads these tokens becomes a dark command-centre surface
+   without duplicating markup. Meaningful risk colours are never re-themed.
+   ========================================================================== */
+.kr-command {
+  --kr-surface: #0c1524;
+  --kr-surface-ivory: #122036;
+  --kr-surface-sunken: #0a1120;
+  --kr-premium-ink: #e8eef5;
+  --kr-secondary-text: #9db0c2;
+  --kr-soft-border: rgba(255, 255, 255, 0.12);
+  --kr-pure-white: #16233a;
+  --kr-deep-emerald: #34d399;
+  --kr-warm-ivory: #0c1524;
+  --kr-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 10px 24px -16px rgba(0, 0, 0, 0.85);
+  --kr-shadow-md: 0 18px 44px -22px rgba(0, 0, 0, 0.85);
+  --kr-shadow-lg: 0 40px 90px -40px rgba(0, 0, 0, 0.92);
+  color: var(--kr-premium-ink);
+  background:
+    radial-gradient(1200px 600px at 18% -10%, rgba(52, 211, 153, 0.08), transparent 60%),
+    linear-gradient(180deg, #0a1120 0%, #0c1524 55%, #0a1120 100%);
+  border-radius: 1.75rem;
+  padding: 1rem;
+}
+
+.kr-command .kr-card {
+  background: linear-gradient(180deg, rgba(21, 33, 54, 0.96), rgba(12, 21, 36, 0.96));
+  border-color: var(--kr-soft-border);
+}
+
+.kr-command .kr-panel-glass {
+  background: color-mix(in srgb, #0e1a2c 84%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), var(--kr-shadow-md);
+}
+
+.kr-command .kr-chip--emerald {
+  background: color-mix(in srgb, #34d399 20%, transparent);
+  border-color: color-mix(in srgb, #34d399 44%, transparent);
+  color: #b8f3d5;
+}
+.kr-command .kr-chip--gold { color: #f4e2a4; }
+.kr-command .kr-chip--lime { color: #dcf7a9; }
+
+.kr-command .kr-field {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--kr-premium-ink);
+}
+.kr-command .kr-field:focus { background: rgba(255, 255, 255, 0.08); }
+
+.kr-command select,
+.kr-command input,
+.kr-command textarea {
+  color-scheme: dark;
+}
+
+/* Fixed-width "command strip" status readout. */
+.kr-command-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  font-family: var(--kr-font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--kr-secondary-text);
+}
+.kr-command-strip strong {
+  color: var(--kr-premium-ink);
+  font-weight: 700;
+}
+
+/* Chart container inside the dark scope. */
+.kr-chart-frame {
+  border: 1px solid var(--kr-soft-border);
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 0.75rem 0.5rem 0.25rem;
+}
+.kr-chart-frame .recharts-cartesian-axis-tick text {
+  fill: var(--kr-secondary-text);
+  font-size: 10px;
+}
+.kr-chart-frame .recharts-default-tooltip {
+  border-radius: 12px !important;
 }
 

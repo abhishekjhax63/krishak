@@ -9,6 +9,10 @@ export interface DailyForecastPoint {
   humidityMaxPct: number;
   windMaxKmh: number;
   weatherCode: number;
+  /** Open-Meteo max precipitation probability for the day (%), when returned. */
+  precipProbabilityPct?: number;
+  /** FAO-56 reference evapotranspiration for the day (mm), when returned. */
+  et0Mm?: number;
 }
 
 export interface RiskEngineInput {

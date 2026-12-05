@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Globe, Sparkles } from 'lucide-react';
-import { KrishakLogo } from './KrishakLogo';
+import { Wordmark } from './krishak/Logo';
 
 interface OnboardingCarouselProps {
   language: 'en' | 'hi';
@@ -71,10 +71,7 @@ export const OnboardingCarousel: React.FC<OnboardingCarouselProps> = ({
       {/* Top Controls */}
       <header className="relative z-10 flex items-center justify-between px-5 pt-5 sm:px-10 sm:pt-8 max-w-7xl mx-auto w-full">
         <div className="flex items-center gap-3">
-          <KrishakLogo size={42} />
-          <span className="text-lg font-extrabold tracking-tight text-white whitespace-nowrap">
-            KRISHAK · कृषक
-          </span>
+          <Wordmark light showHindi={false} />
         </div>
         <div className="flex items-center gap-3">
           <button

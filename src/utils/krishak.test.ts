@@ -21,7 +21,7 @@ test('geo: polygon area calculation produces accurate hectares for a 2ha rectang
   assert.ok(searchVillagePresets('Bihta').length >= 1);
 });
 
-test('locationPlotService: builds live GPS plot with owner name, covered polygon, and honest GPS fallback', () => {
+test('locationPlotService: builds live GPS plot with owner name and NO fabricated boundary', () => {
   const withGeo = buildLiveLocationFarmRecord({
     lat: 26.8467,
     lng: 80.9462,
@@ -35,22 +35,36 @@ test('locationPlotService: builds live GPS plot with owner name, covered polygon
   assert.ok(withGeo.farmName.includes('Amit Kumar'));
   assert.equal(withGeo.village, 'Chinhat');
   assert.equal(withGeo.district, 'Lucknow');
-  assert.equal(withGeo.boundaryPoints.length, 4);
-  assert.ok(Math.abs(withGeo.areaHectares - 2.0) < 0.05);
+  // Phase 1: a GPS fix is a location, not a boundary — nothing is invented.
+  assert.equal(withGeo.boundaryPoints.length, 0);
+  assert.equal(withGeo.areaHectares, 0);
+
+  // When the farmer supplies a real boundary, its true area is used.
+  const drawn = createDefaultRectangleAroundPoint(26.8467, 80.9462, 1.5);
+  const withBoundary = buildLiveLocationFarmRecord({
+    lat: 26.8467,
+    lng: 80.9462,
+    farmerName: 'Amit Kumar',
+    ownerId: 'demo-user',
+    boundaryPoints: drawn,
+    geoInfo: null,
+    language: 'en',
+  });
+  assert.equal(withBoundary.boundaryPoints.length, 4);
+  assert.ok(Math.abs(withBoundary.areaHectares - 1.5) < 0.05);
 
   const withoutGeo = buildLiveLocationFarmRecord({
     lat: 26.8467,
     lng: 80.9462,
     farmerName: 'Sita Devi',
     ownerId: 'demo-user',
-    areaHectares: 1.5,
     geoInfo: null,
     language: 'hi',
   });
   assert.equal(withoutGeo.farmerName, 'Sita Devi');
   assert.ok(withoutGeo.village.includes('26.8467'));
-  assert.equal(withoutGeo.boundaryPoints.length, 4);
-  assert.ok(Math.abs(withoutGeo.areaHectares - 1.5) < 0.05);
+  assert.equal(withoutGeo.boundaryPoints.length, 0);
+  assert.equal(withoutGeo.areaHectares, 0);
 });
 
 test('riskEngine: heavy rain + poor drainage increases heuristic risk index deterministically', () => {
@@ -144,7 +158,7 @@ test('voiceCommands: parses bilingual English and Hindi commands and conversatio
   assert.equal(chat?.action, 'CHAT_REPLY');
   const lang = parseVoiceCommandDeterministic('भाषा बदलें हिंदी');
   assert.equal(lang?.action, 'CHANGE_LANGUAGE');
-  assert.equal(ALLOWED_VOICE_ACTIONS.length, 16);
+  assert.equal(ALLOWED_VOICE_ACTIONS.length, 17);
 });
 
 test('voiceCommands Phase 11: bilingual disaster / saved-lands / alerts intents resolve to real navigation actions', () => {
@@ -340,7 +354,15 @@ test('bhulekhPortals: resolves state official Bhulekh portals and derives determ
     requestedAreaHa: 2.0,
     osmFarmlandPolygons: [],
   });
-  assert.equal(withoutOsmA.placementSource, 'SATELLITE_VILLAGE_GRID');
+  // Phase 1 / Phase 7: with no mapped OSM farmland polygon we never fabricate a
+  // parcel. We only suggest a deterministic village-belt focus point and require
+  // the farmer to draw or import the real boundary.
+  assert.equal(withoutOsmA.placementSource, 'VILLAGE_FOCUS_MANUAL_REQUIRED');
+  assert.equal(withoutOsmA.boundaryPoints.length, 0);
+  assert.equal(withoutOsmA.matchedOsmPolygon, null);
+  assert.equal(withoutOsmB.boundaryPoints.length, 0);
+  // The focus point is a deterministic hash of the khata/khesra pair, so distinct
+  // plots still land on distinct focus points — but no geometry is invented.
   assert.notEqual(withoutOsmA.centerLat, withoutOsmB.centerLat);
 });
 

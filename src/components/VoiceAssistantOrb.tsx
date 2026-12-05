@@ -28,6 +28,11 @@ export interface VoiceFarmContext {
   rainMm?: number;
   riskIndex?: number;
   riskCategory?: string;
+  /** Real land geometry summary so the assistant can answer "how big is my field". */
+  areaHectares?: number;
+  boundaryCorners?: number;
+  /** Count of unread monitoring alerts for the active land. */
+  activeAlerts?: number;
 }
 
 interface ChatMessage {
@@ -39,6 +44,8 @@ interface ChatMessage {
 interface VoiceAssistantOrbProps {
   language: 'en' | 'hi';
   farmContext?: VoiceFarmContext;
+  /** Increment this counter to open the assistant (e.g. from "Ask KRISHAK AI"). */
+  openSignal?: number;
   onExecuteAction: (
     action: VoiceAction,
     params?: {
@@ -79,6 +86,7 @@ interface SpeechRecognitionInstance {
 export const VoiceAssistantOrb: React.FC<VoiceAssistantOrbProps> = ({
   language,
   farmContext,
+  openSignal,
   onExecuteAction,
 }) => {
   const { t } = useTranslation();
@@ -114,6 +122,11 @@ export const VoiceAssistantOrb: React.FC<VoiceAssistantOrbProps> = ({
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, interimText, open]);
+
+  // Open the assistant when a caller raises the signal (e.g. from a land card).
+  useEffect(() => {
+    if (openSignal && openSignal > 0) setOpen(true);
+  }, [openSignal]);
 
   useEffect(() => {
     return () => {

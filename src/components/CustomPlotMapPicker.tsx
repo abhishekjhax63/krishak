@@ -75,6 +75,7 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
   const [livePlaceHits, setLivePlaceHits] = useState<IndiaPlaceSearchResult[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busyGps, setBusyGps] = useState(false);
+  const [gpsFix, setGpsFix] = useState<{ lat: number; lng: number; accuracyM: number } | null>(null);
 
   const pointsRef = useRef<LatLngPoint[]>(boundaryPoints);
   const onChangeRef = useRef(onChange);
@@ -309,7 +310,35 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
       fillOpacity: 1,
       weight: 2,
     }).addTo(group);
-  }, [boundaryPoints, centerLat, centerLng, farmerName, osmPolygons, language]);
+
+    // 4. Live GPS fix — blue marker + accuracy circle (location, not boundary)
+    if (gpsFix) {
+      L.circle([gpsFix.lat, gpsFix.lng], {
+        radius: Math.max(gpsFix.accuracyM, 5),
+        color: '#1D4ED8',
+        weight: 1.5,
+        fillColor: '#3B82F6',
+        fillOpacity: 0.16,
+      })
+        .bindTooltip(
+          language === 'hi'
+            ? `GPS सटीकता ±${Math.round(gpsFix.accuracyM)} मी`
+            : `GPS accuracy ±${Math.round(gpsFix.accuracyM)} m`
+        )
+        .addTo(group);
+      L.marker([gpsFix.lat, gpsFix.lng], {
+        icon: L.divIcon({
+          className: 'krishak-gps-marker',
+          html: `<div style="width:18px;height:18px;border-radius:9999px;background:#1D4ED8;border:3px solid #FFFFFF;box-shadow:0 0 0 3px rgba(29,78,216,0.35),0 1px 4px rgba(0,0,0,0.5);"></div>`,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+        }),
+        zIndexOffset: 1000,
+      })
+        .bindTooltip(language === 'hi' ? 'आपकी लाइव लोकेशन (GPS)' : 'Your live GPS location')
+        .addTo(group);
+    }
+  }, [boundaryPoints, centerLat, centerLng, farmerName, osmPolygons, language, gpsFix]);
 
   const handleUseLiveGps = async () => {
     setBusyGps(true);
@@ -321,22 +350,28 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
     try {
       const coords = await requestBrowserLiveCoordinates(language);
       const geoInfo = await reverseGeocodeCoordinates(coords.lat, coords.lng, language);
-      const targetArea = areaHectares > 0 ? areaHectares : 2.0;
-      const rect = createDefaultRectangleAroundPoint(coords.lat, coords.lng, targetArea);
-      const computedArea = calculatePolygonAreaHectares(rect) || targetArea;
+
+      // Phase 1 — a GPS fix is a LOCATION, never a boundary. We centre the map,
+      // drop a blue marker + accuracy circle, and let the farmer draw the real
+      // field. No rectangle is ever fabricated or saved from GPS.
+      setGpsFix({ lat: coords.lat, lng: coords.lng, accuracyM: coords.accuracyMeters });
+      mapRef.current?.setView([coords.lat, coords.lng], 17, { animate: true });
+      setDrawingMode(true);
+      // Keep any boundary the farmer already drew; only refresh the map centre.
       onChange({
-        boundaryPoints: rect,
+        boundaryPoints: pointsRef.current,
         centerLat: coords.lat,
         centerLng: coords.lng,
-        areaHectares: computedArea,
+        areaHectares:
+          pointsRef.current.length >= 3
+            ? calculatePolygonAreaHectares(pointsRef.current)
+            : areaRef.current,
         geoInfo,
       });
-      mapRef.current?.setView([coords.lat, coords.lng], 17, { animate: true });
-      setDrawingMode(false);
       setStatusMsg(
         language === 'hi'
-          ? `लाइव लोकेशन पर ${computedArea} हेक्टेयर प्लॉट कवर किया गया (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-          : `Covered ${computedArea} ha plot at live GPS (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
+          ? `GPS लोकेशन मिल गई (±${coords.accuracyMeters} मी)। यह केवल आपकी स्थिति है, सीमा नहीं — अब मानचित्र पर क्लिक करके अपने खेत की सीमा बनाएँ।`
+          : `GPS location captured (±${coords.accuracyMeters} m). This is only your position, not a boundary — now tap on the map to draw your field boundary.`
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Unable to capture live location.');
@@ -519,7 +554,7 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
             className="inline-flex items-center gap-1 rounded-xl border border-[#103c2d]/15 bg-white px-2.5 py-2 text-xs font-medium text-[#111a15]/75 hover:bg-[#f5f7f2] min-h-[36px]"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            {language === 'hi' ? 'डिफ़ॉल्ट वर्ग' : 'Default Box'}
+            {language === 'hi' ? 'आरंभिक वर्ग (खींचकर मिलाएँ)' : 'Starter rectangle (drag to fit)'}
           </button>
 
           <button
@@ -571,17 +606,25 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
               key={v.id}
               type="button"
               onClick={() => {
-                const rect = createDefaultRectangleAroundPoint(v.lat, v.lng, areaHectares || 2.0);
+                mapRef.current?.setView([v.lat, v.lng], 16, { animate: true });
+                setDrawingMode(true);
                 onChange({
-                  boundaryPoints: rect,
+                  boundaryPoints: pointsRef.current,
                   centerLat: v.lat,
                   centerLng: v.lng,
-                  areaHectares: calculatePolygonAreaHectares(rect) || 2.0,
+                  areaHectares:
+                    pointsRef.current.length >= 3
+                      ? calculatePolygonAreaHectares(pointsRef.current)
+                      : areaRef.current,
                   geoInfo: { state: v.state, district: v.district, village: v.village },
                 });
-                mapRef.current?.setView([v.lat, v.lng], 16, { animate: true });
                 setVillageQuery('');
                 setLivePlaceHits([]);
+                setStatusMsg(
+                  language === 'hi'
+                    ? 'गाँव पर मानचित्र केंद्रित। अब खेत के कम से कम 3 कोनों पर क्लिक करें।'
+                    : 'Map centred on village. Now click at least 3 corners of your field.'
+                );
               }}
               className="inline-flex items-center gap-1 rounded-lg border border-[#103c2d]/15 bg-[#f5f7f2] px-2.5 py-1 text-xs font-medium text-[#103c2d] hover:bg-[#c7f17b]/40"
             >
@@ -594,17 +637,25 @@ export const CustomPlotMapPicker: React.FC<CustomPlotMapPickerProps> = ({
               key={`osm-${hit.lat}-${hit.lng}-${idx}`}
               type="button"
               onClick={() => {
-                const rect = createDefaultRectangleAroundPoint(hit.lat, hit.lng, areaHectares || 2.0);
+                mapRef.current?.setView([hit.lat, hit.lng], 16, { animate: true });
+                setDrawingMode(true);
                 onChange({
-                  boundaryPoints: rect,
+                  boundaryPoints: pointsRef.current,
                   centerLat: hit.lat,
                   centerLng: hit.lng,
-                  areaHectares: calculatePolygonAreaHectares(rect) || 2.0,
+                  areaHectares:
+                    pointsRef.current.length >= 3
+                      ? calculatePolygonAreaHectares(pointsRef.current)
+                      : areaRef.current,
                   geoInfo: { state: hit.state, district: hit.district, village: hit.village },
                 });
-                mapRef.current?.setView([hit.lat, hit.lng], 16, { animate: true });
                 setVillageQuery('');
                 setLivePlaceHits([]);
+                setStatusMsg(
+                  language === 'hi'
+                    ? 'स्थान पर मानचित्र केंद्रित। अब खेत के कम से कम 3 कोनों पर क्लिक करें।'
+                    : 'Map centred on location. Now click at least 3 corners of your field.'
+                );
               }}
               className="inline-flex items-center gap-1 rounded-lg border border-[#16834a]/30 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-[#103c2d] hover:bg-[#c7f17b]/40"
             >

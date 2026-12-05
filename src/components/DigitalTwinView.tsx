@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Layers, MapPin, Plus, Satellite } from 'lucide-react';
 import type { FarmRecord, ObservationRecord, SavedScenarioRecord } from '../services/demoData';
@@ -37,6 +37,12 @@ export const DigitalTwinView: React.FC<DigitalTwinViewProps> = ({
   const hi = language === 'hi';
   const [note, setNote] = useState('');
   const [stage, setStage] = useState(activeFarm.cropStage);
+
+  // Keep the crop-stage field in sync with the farm context engine: switching
+  // the active field must never leave a previous field's stage selected.
+  useEffect(() => {
+    setStage(activeFarm.cropStage);
+  }, [activeFarm.id, activeFarm.cropStage]);
 
   const handleSubmitObs = async (e: React.FormEvent) => {
     e.preventDefault();

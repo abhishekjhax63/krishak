@@ -1,4 +1,5 @@
 import type { DailyForecastPoint, DrainageCondition } from './riskEngine';
+import { detectCommodity, type MandiRecord } from './mandiAdvisor';
 
 export type IndianCropSeason = 'RABI' | 'KHARIF' | 'ZAID';
 
@@ -290,6 +291,71 @@ export interface SowingRecommendationItem {
   cautionHi: string | null;
   tipEn: string;
   tipHi: string;
+  /**
+   * Spec §9 — Market-Aware Crop Planning: verified mandi context for this crop.
+   * Informational only. It NEVER changes fitScore or the ranking.
+   */
+  market: CropMarketOutlook;
+}
+
+/** One verified AGMARKNET signal surfaced to the planner. */
+export interface MarketOutlookInput {
+  commodity: string;
+  modalPricePerQuintal: number;
+  market: string;
+  reportingDate: string;
+}
+
+export interface CropMarketOutlook {
+  available: boolean;
+  modalPricePerQuintal?: number;
+  market?: string;
+  reportingDate?: string;
+  noteEn: string;
+  noteHi: string;
+}
+
+/**
+ * Collapse raw AGMARKNET records into one compact signal per commodity
+ * (latest reporting date, then highest modal price). Never invents a value:
+ * a commodity with no verified record simply yields no signal.
+ */
+export function buildMarketOutlook(records: MandiRecord[]): MarketOutlookInput[] {
+  const best = new Map<string, MandiRecord>();
+  for (const r of records) {
+    if (!r || !Number.isFinite(r.modalPrice) || r.modalPrice <= 0) continue;
+    const term = detectCommodity(r.commodity) ?? (r.commodity || '').toLowerCase().trim();
+    if (!term) continue;
+    const existing = best.get(term);
+    if (
+      !existing ||
+      r.arrivalDate > existing.arrivalDate ||
+      (r.arrivalDate === existing.arrivalDate && r.modalPrice > existing.modalPrice)
+    ) {
+      best.set(term, r);
+    }
+  }
+  return Array.from(best.entries()).map(([term, r]) => ({
+    commodity: term,
+    modalPricePerQuintal: r.modalPrice,
+    market: r.market,
+    reportingDate: r.arrivalDate,
+  }));
+}
+
+/**
+ * Spec §10 — "Do not display unsupported 95% or 99% suitability claims."
+ * The numeric fitScore is a rule-based ranking value kept for internal use
+ * (sorting, thresholds). What the farmer ever sees is a qualitative band, never
+ * a fabricated precision percentage.
+ */
+export type FitBand = 'strong' | 'good' | 'fair' | 'possible';
+
+export function describeFitBand(fitScore: number): { band: FitBand; labelEn: string; labelHi: string } {
+  if (fitScore >= 80) return { band: 'strong', labelEn: 'Strong match for these conditions', labelHi: 'इन परिस्थितियों में अच्छी अनुकूलता' };
+  if (fitScore >= 65) return { band: 'good', labelEn: 'Good match for these conditions', labelHi: 'इन परिस्थितियों में उपयुक्त' };
+  if (fitScore >= 50) return { band: 'fair', labelEn: 'Fair match, check cautions', labelHi: 'सामान्य अनुकूलता, सावधानियाँ देखें' };
+  return { band: 'possible', labelEn: 'Possible match, verify locally', labelHi: 'संभावित, स्थानीय रूप से पुष्टि करें' };
 }
 
 export interface SowingPlanResult {
@@ -302,8 +368,13 @@ export interface SowingPlanResult {
   totalRain7dMm: number;
   soilType: string;
   recommendations: SowingRecommendationItem[];
+  /** Spec §9 — whether verified mandi context was available for this plan. */
+  marketContextAvailable: boolean;
   disclaimerEn: string;
   disclaimerHi: string;
+  /** Spec §9 — assumptions & uncertainty around any market number shown. */
+  marketAssumptionEn: string;
+  marketAssumptionHi: string;
 }
 
 export interface SowingAdvisorInput {
@@ -313,6 +384,49 @@ export interface SowingAdvisorInput {
   currentTempC?: number;
   dailyForecast?: DailyForecastPoint[];
   referenceDate?: Date;
+  /** Spec §9 — verified mandi signals. Absent/empty ⇒ no market context is shown. */
+  marketOutlook?: MarketOutlookInput[];
+}
+
+/** Canonical search term for a planner crop name (keeps both sides comparable). */
+function cropTerm(cropType: string): string {
+  return detectCommodity(cropType) ?? (cropType || '').toLowerCase().trim();
+}
+
+/**
+ * Spec §9 — explainable, uncertainty-aware market context for one crop.
+ * Purely descriptive: it reports a verified AGMARKNET number if one exists and
+ * otherwise states plainly that no verified price is available. It never
+ * changes the agronomic ranking and never labels a current rate as a harvest price.
+ */
+function buildCropMarketOutlook(
+  crop: CropAgronomyProfile,
+  signal: MarketOutlookInput | undefined,
+): CropMarketOutlook {
+  if (!signal || !Number.isFinite(signal.modalPricePerQuintal) || signal.modalPricePerQuintal <= 0) {
+    return {
+      available: false,
+      noteEn:
+        'No verified AGMARKNET price is available for this crop right now. The ranking above is agronomic only and no price is assumed.',
+      noteHi:
+        'इस फसल का पुष्ट AGMARKNET भाव अभी उपलब्ध नहीं है। ऊपर की रैंकिंग केवल कृषि-वैज्ञानिक आधार पर है और कोई भाव अनुमान नहीं लगाया गया।',
+    };
+  }
+
+  const price = Math.round(signal.modalPricePerQuintal);
+  const ref = crop.suggestedPricePerQ;
+  const delta = Math.round(((price - ref) / ref) * 100);
+  const directionEn = delta >= 0 ? 'above' : 'below';
+  const directionHi = delta >= 0 ? 'अधिक' : 'कम';
+
+  return {
+    available: true,
+    modalPricePerQuintal: price,
+    market: signal.market,
+    reportingDate: signal.reportingDate,
+    noteEn: `Verified AGMARKNET modal price ₹${price}/quintal at ${signal.market} (reported ${signal.reportingDate}) — ${Math.abs(delta)}% ${directionEn} our planning reference of ₹${ref}/quintal. This is a current wholesale rate, not a guaranteed price at your harvest.`,
+    noteHi: `AGMARKNET के अनुसार ${signal.market} में पुष्ट मॉडल भाव ₹${price}/क्विंटल (${signal.reportingDate} को दर्ज) — योजना संदर्भ ₹${ref}/क्विंटल से ${Math.abs(delta)}% ${directionHi}। यह वर्तमान थोक भाव है, आपकी कटाई के समय का गारंटीशुदा भाव नहीं।`,
+  };
 }
 
 export function recommendCropsForPlot(input: SowingAdvisorInput): SowingPlanResult {
@@ -336,6 +450,8 @@ export function recommendCropsForPlot(input: SowingAdvisorInput): SowingPlanResu
   );
 
   const isRainfed = /rainfed|unirrigated/i.test(input.irrigationMethod || '');
+
+  const signalByCommodity = new Map((input.marketOutlook ?? []).map((s) => [s.commodity, s]));
 
   const scored: SowingRecommendationItem[] = CROP_PROFILES.map((crop) => {
     let score = 45;
@@ -429,10 +545,15 @@ export function recommendCropsForPlot(input: SowingAdvisorInput): SowingPlanResu
       cautionHi,
       tipEn: crop.tipEn,
       tipHi: crop.tipHi,
+      // Computed from the agronomic score above — market context is descriptive only.
+      market: buildCropMarketOutlook(crop, signalByCommodity.get(cropTerm(crop.cropType))),
     };
   });
 
   scored.sort((a, b) => b.fitScore - a.fitScore);
+
+  const recommendations = scored.slice(0, 4);
+  const marketContextAvailable = recommendations.some((r) => r.market.available);
 
   return {
     season: seasonInfo.season,
@@ -443,10 +564,15 @@ export function recommendCropsForPlot(input: SowingAdvisorInput): SowingPlanResu
     avgTempC,
     totalRain7dMm,
     soilType: soil,
-    recommendations: scored.slice(0, 4),
+    recommendations,
+    marketContextAvailable,
     disclaimerEn:
       'Agronomic rule-based guidance from Open-Meteo weather, season, soil type & drainage. Confirm local variety with your district Krishi Vigyan Kendra (KVK) before buying seed.',
     disclaimerHi:
       'यह सुझाव मौसम (Open-Meteo), मौसम चक्र, मिट्टी और जल निकासी नियमों पर आधारित है। बीज खरीद से पहले स्थानीय कृषि विज्ञान केंद्र (KVK) से किस्म की पुष्टि अवश्य करें।',
+    marketAssumptionEn:
+      'Crop ranking is decided only by agronomy (season, soil, temperature, water & drainage) — never by price. Any mandi price shown is verified AGMARKNET context, can be unavailable, and is not a guarantee of the price you will get at harvest.',
+    marketAssumptionHi:
+      'फसल की रैंकिंग केवल कृषि-वैज्ञानिक कारकों (मौसम चक्र, मिट्टी, तापमान, पानी व जल निकासी) से तय होती है — भाव से कभी नहीं। दिखाया गया कोई भी मंडी भाव पुष्ट AGMARKNET संदर्भ है, अनुपलब्ध हो सकता है, और कटाई के समय मिलने वाले भाव की गारंटी नहीं है।',
   };
 }

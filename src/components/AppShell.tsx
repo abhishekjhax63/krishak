@@ -10,11 +10,12 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  LayoutGrid,
   MapPin,
   Menu,
   X,
 } from 'lucide-react';
-import { KrishakLogo } from './KrishakLogo';
+import { BrandMark } from './BrandMark';
 import { cx } from './ui';
 import type { NavTab } from './DashboardView';
 
@@ -60,17 +61,18 @@ export function AppSidebar({
       transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 30 }}
       style={{ width }}
     >
-      {/* Brand — animated bullock cart emblem */}
+      {/* Brand — the full lockup when expanded, emblem when collapsed */}
       <div className={cx('flex items-center gap-2.5 px-4 pt-5 pb-4', collapsed && 'justify-center px-2')}>
         <button
           type="button"
           onClick={onBrandClick}
           className="flex min-w-0 items-center gap-2.5"
-          aria-label="KRISHAK"
+          aria-label={language === 'hi' ? 'कृषक' : 'KRISHAK'}
         >
-          <KrishakLogo size={collapsed ? 34 : 38} animate />
-          {!collapsed && (
-            <span className="kr-wordmark truncate text-lg">{language === 'hi' ? 'कृषक' : 'KRISHAK'}</span>
+          {collapsed ? (
+            <BrandMark size={34} animate />
+          ) : (
+            <img src="/krishak-logo.svg" alt="" className="h-auto w-[174px] object-contain" draggable={false} />
           )}
         </button>
       </div>
@@ -179,8 +181,8 @@ export function MobileHeader({
   return (
     <header className="lg:hidden sticky top-0 z-30 bg-[color:var(--kr-warm-ivory)]/85 backdrop-blur-xl border-b border-[color:var(--kr-soft-border)] pt-[env(safe-area-inset-top)]">
       <div className="flex h-14 items-center gap-2.5 px-3">
-        <button type="button" onClick={onBrandClick} className="flex items-center gap-2" aria-label="KRISHAK">
-          <KrishakLogo size={28} animate />
+        <button type="button" onClick={onBrandClick} className="flex items-center" aria-label={language === 'hi' ? 'कृषक' : 'KRISHAK'}>
+          <img src="/krishak-logo.svg" alt="" className="h-9 w-[96px] object-contain" draggable={false} />
         </button>
         {landSelector ? <div className="min-w-0 flex-1">{landSelector}</div> : <div className="flex-1" />}
         <div className="flex items-center gap-1.5 shrink-0">{actions}</div>
@@ -199,42 +201,85 @@ export function MobileHeader({
 }
 
 /* ------------------------------------------------------- Bottom navigation */
+/* Phase 6 — premium floating bottom bar with a lime-green sliding pill.
+   Primary destinations are Home / My Farm / Crop Scan / Risk, followed by a
+   "More" tab that opens the existing module sheet. The bar floats above the
+   device safe area and never covers page content (the shell reserves pb). */
 export function MobileBottomNav({
   items,
   activeTab,
   onNavigate,
+  onMore,
+  moreLabel = 'More',
+  moreActive = false,
 }: {
   items: ShellNavItem[];
   activeTab: NavTab;
   onNavigate: (tab: NavTab) => void;
+  onMore?: () => void;
+  moreLabel?: string;
+  moreActive?: boolean;
 }) {
+  const reduce = useReducedMotion();
+  const total = items.length + (onMore ? 1 : 0);
+  const pillTransition = reduce
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 420, damping: 34, mass: 0.7 };
+
+  const renderTab = (
+    key: string,
+    isActive: boolean,
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    extra?: { 'aria-haspopup'?: 'dialog'; 'data-testid'?: string },
+  ) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onClick}
+      data-active={isActive}
+      aria-current={isActive ? 'page' : undefined}
+      {...extra}
+      className={cx(
+        'kr-tab relative flex min-h-[52px] flex-col items-center justify-center rounded-2xl px-1 text-[10px] font-bold transition-colors',
+        isActive ? 'text-[color:var(--kr-brand-forest)]' : 'text-[color:var(--kr-app-text-secondary)]',
+      )}
+    >
+      {isActive && (
+        <motion.span
+          layoutId="kr-tab-pill"
+          aria-hidden
+          className="absolute inset-x-0.5 inset-y-0 z-0 rounded-2xl bg-[color:var(--kr-accent-lime)]/22 ring-1 ring-[color:var(--kr-accent-lime)]/45"
+          transition={pillTransition}
+        />
+      )}
+      <span className="kr-tab-icon relative z-10 inline-flex size-9 items-center justify-center rounded-full">
+        {icon}
+      </span>
+      <span className="relative z-10 mt-0.5 whitespace-nowrap">{label}</span>
+    </button>
+  );
+
   return (
     <nav
       aria-label="Mobile navigation"
-      className="kr-tabbar lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-[color:var(--kr-soft-border)] bg-[color:var(--kr-warm-ivory)]/92 backdrop-blur-xl grid items-center px-1"
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
     >
-      {items.map((tab) => {
-        const isActive = activeTab === tab.id;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onNavigate(tab.id)}
-            data-active={isActive}
-            aria-current={isActive ? 'page' : undefined}
-            className={cx(
-              'kr-tab relative flex h-full flex-col items-center justify-center px-1 text-[10px] font-semibold transition-colors',
-              isActive ? 'text-[color:var(--kr-deep-emerald)]' : 'text-[color:var(--kr-secondary-text)]',
-            )}
-          >
-            <span className="kr-tab-icon inline-flex size-10 items-center justify-center rounded-full">
-              {tab.icon}
-            </span>
-            <span className="mt-0.5 whitespace-nowrap">{tab.label}</span>
-          </button>
-        );
-      })}
+      <div
+        className="mx-auto grid max-w-md items-center gap-0.5 rounded-3xl border border-[color:var(--kr-app-border)] bg-white/92 px-1.5 py-1.5 backdrop-blur-xl shadow-[0_18px_44px_-20px_rgba(16,61,45,0.5)]"
+        style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}
+      >
+        {items.map((tab) =>
+          renderTab(tab.id, activeTab === tab.id && !moreActive, tab.label, tab.icon, () => onNavigate(tab.id)),
+        )}
+        {onMore
+          ? renderTab('__more', moreActive, moreLabel, <LayoutGrid className="w-5 h-5" />, onMore, {
+              'aria-haspopup': 'dialog',
+              'data-testid': 'bottom-nav-more',
+            })
+          : null}
+      </div>
     </nav>
   );
 }

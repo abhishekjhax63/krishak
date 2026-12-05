@@ -19,7 +19,7 @@ import {
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import { ArrowRight, Inbox, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 
-export { KrishakLogo } from '../KrishakLogo';
+export { BrandMark as KrishakLogo } from '../BrandMark';
 export { VoiceAssistantOrb } from '../VoiceAssistantOrb';
 
 /* ------------------------------------------------------------------ utils */

@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+.krishak-mandi-history.json
+.krishak-monitoring-state.json

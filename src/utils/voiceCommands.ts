@@ -14,7 +14,8 @@ export type VoiceAction =
   | 'OPEN_FINANCIAL_SIM'
   | 'GENERATE_REPORT'
   | 'CHANGE_LANGUAGE'
-  | 'READ_ALERTS';
+  | 'READ_ALERTS'
+  | 'OPEN_MANDI';
 
 export type VoiceResponseAction = VoiceAction | 'CHAT_REPLY';
 
@@ -35,6 +36,7 @@ export const ALLOWED_VOICE_ACTIONS: ReadonlyArray<VoiceAction> = [
   'GENERATE_REPORT',
   'CHANGE_LANGUAGE',
   'READ_ALERTS',
+  'OPEN_MANDI',
 ];
 
 export const ALL_VOICE_RESPONSE_ACTIONS: ReadonlyArray<VoiceResponseAction> = [
@@ -110,6 +112,23 @@ export function parseVoiceCommandDeterministic(transcript: string): ParsedVoiceC
       action: 'READ_ALERTS',
       replyEn: 'Opening your alerts and reading the latest persisted farm warnings.',
       replyHi: 'आपके अलर्ट खोले और नवीनतम खेत चेतावनियाँ पढ़ी जा रही हैं।',
+    };
+  }
+
+  // Phase 4 — Mandi Intelligence: market price questions open the Mandi Rates
+  // module. Must resolve before the generic risk / financial rules.
+  if (
+    q.includes('mandi') ||
+    q.includes('मंडी') ||
+    q.includes('भाव') ||
+    q.includes('market price') ||
+    q.includes('market rate') ||
+    q.includes('price')
+  ) {
+    return {
+      action: 'OPEN_MANDI',
+      replyEn: 'Opening KRISHAK Mandi Intelligence with the latest AGMARKNET wholesale rates.',
+      replyHi: 'कृषक मंडी इंटेलिजेंस नवीनतम AGMARKNET थोक भाव के साथ खोला जा रहा है।',
     };
   }
 

@@ -1,5 +1,4 @@
 import type { LatLngPoint } from './geo';
-import { createDefaultRectangleAroundPoint } from './geo';
 
 export interface StateBhulekhPortal {
   stateKey: string;
@@ -141,7 +140,7 @@ export function deriveInitialPlotPlacement(params: {
   centerLng: number;
   boundaryPoints: LatLngPoint[];
   matchedOsmPolygon: OsmFarmlandPolygon | null;
-  placementSource: 'OSM_FARMLAND_POLYGON' | 'SATELLITE_VILLAGE_GRID';
+  placementSource: 'OSM_FARMLAND_POLYGON' | 'VILLAGE_FOCUS_MANUAL_REQUIRED';
 } {
   const {
     villageLat,
@@ -165,22 +164,23 @@ export function deriveInitialPlotPlacement(params: {
     };
   }
 
-  // Place deterministically inside nearby village agricultural belt (~150m-450m from town hall point)
+  // A Khata/Khesra number does NOT determine a cadastral geometry. Rather than
+  // invent a fake parcel (Phase 1 / Phase 7), we only suggest a map focus point
+  // inside the village belt and require the farmer to draw the real boundary.
   const angleRad = ((h % 360) * Math.PI) / 180;
   const distDegLat = 0.0018 + ((h >> 8) % 10) * 0.00022;
   const distDegLng = distDegLat / Math.max(0.4, Math.cos((villageLat * Math.PI) / 180));
   const lat = Number((villageLat + Math.sin(angleRad) * distDegLat).toFixed(6));
   const lng = Number((villageLng + Math.cos(angleRad) * distDegLng).toFixed(6));
 
+  void requestedAreaHa;
+
   return {
     centerLat: lat,
     centerLng: lng,
-    boundaryPoints: createDefaultRectangleAroundPoint(
-      lat,
-      lng,
-      requestedAreaHa > 0 ? requestedAreaHa : 2.0
-    ),
+    // No fabricated geometry — the farmer draws or imports the true boundary.
+    boundaryPoints: [],
     matchedOsmPolygon: null,
-    placementSource: 'SATELLITE_VILLAGE_GRID',
+    placementSource: 'VILLAGE_FOCUS_MANUAL_REQUIRED',
   };
 }

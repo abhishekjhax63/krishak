@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { Wordmark } from './Logo';
 import { ShinyButton } from './ShinyButton';
+import { PWAInstallButton } from '../PWAInstallButton';
 import { landingCopy, type LandLang } from './landingCopy';
 
 export function LangToggle({ language, onToggle }: { language: LandLang; onToggle: () => void }) {
@@ -67,6 +68,7 @@ export function LandingNavbar({
           ))}
         </div>
         <div className="hidden items-center gap-2 md:flex">
+          <PWAInstallButton language={language} />
           <LangToggle language={language} onToggle={onToggleLanguage} />
           <button
             type="button"
@@ -116,6 +118,9 @@ export function LandingNavbar({
               <ShinyButton size="sm" arrow={false} onClick={onSignup}>
                 {t.start}
               </ShinyButton>
+            </div>
+            <div className="mt-2 px-2">
+              <PWAInstallButton language={language} />
             </div>
           </motion.div>
         )}

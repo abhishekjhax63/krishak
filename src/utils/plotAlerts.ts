@@ -1,7 +1,7 @@
 import type { AlertItem, FarmRecord } from '../services/demoData';
 import type { LiveWeatherData } from '../services/weatherService';
 import type { RiskAssessmentResult } from './riskEngine';
-import type { SowingPlanResult } from './sowingAdvisor';
+import { describeFitBand, type SowingPlanResult } from './sowingAdvisor';
 
 export interface PlotAlertsInput {
   farms: FarmRecord[];
@@ -69,11 +69,12 @@ export function generatePlotLinkedAlerts({
   const topCrop = sowingPlan?.recommendations[0];
   if (topCrop && sowingPlan) {
     const sowId = `alert-sowing-${activeFarm.id}-${sowingPlan.season}-${topCrop.cropType}`;
+    const topBand = describeFitBand(topCrop.fitScore);
     generated.push({
       id: sowId,
       farmId: activeFarm.id,
-      titleEn: `Best Crop to Sow on ${tagEn}: ${topCrop.nameEn} (${topCrop.fitScore}% match)`,
-      titleHi: `${tagHi} पर बुवाई सलाह: ${topCrop.nameHi} (${topCrop.fitScore}% अनुकूल)`,
+      titleEn: `Best Crop to Sow on ${tagEn}: ${topCrop.nameEn} (${topBand.labelEn})`,
+      titleHi: `${tagHi} पर बुवाई सलाह: ${topCrop.nameHi} (${topBand.labelHi})`,
       messageEn: `Season: ${sowingPlan.seasonLabelEn} · Seed rate ~${topCrop.seedRateKgPerHa} kg/ha (${topCrop.sowingWindowEn}). ${topCrop.tipEn}`,
       messageHi: `${sowingPlan.seasonLabelHi} · बीज दर ~${topCrop.seedRateKgPerHa} किग्रा/हेक्टेयर (${topCrop.sowingWindowHi})। ${topCrop.tipHi}`,
       severity: 'INFO',

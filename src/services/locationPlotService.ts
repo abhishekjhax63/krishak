@@ -1,6 +1,5 @@
 import {
   calculatePolygonAreaHectares,
-  createDefaultRectangleAroundPoint,
   type LatLngPoint,
 } from '../utils/geo';
 import type { OsmFarmlandPolygon, StateBhulekhPortal } from '../utils/bhulekhPortals';
@@ -45,7 +44,7 @@ export interface LandParcelResolveResponse {
     centerLng: number;
     boundaryPoints: LatLngPoint[];
     matchedOsmPolygon: OsmFarmlandPolygon | null;
-    placementSource: 'OSM_FARMLAND_POLYGON' | 'SATELLITE_VILLAGE_GRID';
+    placementSource: 'OSM_FARMLAND_POLYGON' | 'VILLAGE_FOCUS_MANUAL_REQUIRED';
   };
   osmFarmlandPolygons: OsmFarmlandPolygon[];
   terrain: {
@@ -129,6 +128,7 @@ export interface BuildLivePlotParams {
   farmerName: string;
   ownerId: string;
   areaHectares?: number;
+  boundaryPoints?: LatLngPoint[];
   tehsil?: string;
   khataNumber?: string;
   khesraNumber?: string;
@@ -143,7 +143,7 @@ export function buildLiveLocationFarmRecord({
   lng,
   farmerName,
   ownerId,
-  areaHectares = 2.0,
+  boundaryPoints,
   tehsil = '',
   khataNumber = '',
   khesraNumber = '',
@@ -155,10 +155,13 @@ export function buildLiveLocationFarmRecord({
   const cleanLat = Number(lat.toFixed(6));
   const cleanLng = Number(lng.toFixed(6));
   const cleanOwner = farmerName.trim() || 'KRISHAK Farmer';
-  const targetArea = Number.isFinite(areaHectares) && areaHectares > 0 ? areaHectares : 2.0;
 
-  const boundaryPoints = createDefaultRectangleAroundPoint(cleanLat, cleanLng, targetArea);
-  const computedArea = calculatePolygonAreaHectares(boundaryPoints) || Number(targetArea.toFixed(2));
+  // Phase 1 — a GPS fix is a location, not a boundary. A rectangle is never
+  // fabricated here; the farmer must supply the real (drawn / walked /
+  // imported) boundary explicitly. Without it the area is honestly 0.
+  const cleanBoundary =
+    Array.isArray(boundaryPoints) && boundaryPoints.length >= 3 ? boundaryPoints : [];
+  const computedArea = cleanBoundary.length >= 3 ? calculatePolygonAreaHectares(cleanBoundary) : 0;
 
   const village =
     geoInfo?.village?.trim() ||
@@ -201,7 +204,7 @@ export function buildLiveLocationFarmRecord({
     expectedPricePerQuintal: existingFarm?.expectedPricePerQuintal ?? 2425,
     centerLat: cleanLat,
     centerLng: cleanLng,
-    boundaryPoints,
+    boundaryPoints: cleanBoundary,
     isDemo: false,
     createdAt: existingFarm?.createdAt || now,
     updatedAt: now,

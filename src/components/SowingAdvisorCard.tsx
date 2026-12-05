@@ -3,13 +3,14 @@ import {
   AlertTriangle,
   Bell,
   Check,
+  IndianRupee,
   Sparkles,
   Sprout,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import type { AlertItem, FarmRecord } from '../services/demoData';
-import type { SowingPlanResult, SowingRecommendationItem } from '../utils/sowingAdvisor';
+import { describeFitBand, type SowingPlanResult, type SowingRecommendationItem } from '../utils/sowingAdvisor';
 import { formatKhataKhesraTag, formatKhataKhesraTagHi } from '../utils/plotAlerts';
 import {
   Chip,
@@ -228,6 +229,7 @@ export const SowingAdvisorCard: React.FC<SowingAdvisorCardProps> = ({
         {sowingPlan.recommendations.map((rec, idx) => {
           const isCurrentCrop = activeFarm.cropType === rec.cropType;
           const isTop = idx === 0;
+          const fit = describeFitBand(rec.fitScore);
           return (
             <PremiumCard
               key={rec.cropType}
@@ -253,16 +255,20 @@ export const SowingAdvisorCard: React.FC<SowingAdvisorCardProps> = ({
                     </h3>
                   </div>
                   <div className="shrink-0 text-right">
-                    <span className="kr-num-lg text-[color:var(--kr-deep-emerald)]">
-                      {rec.fitScore}%
-                    </span>
-                    <p className="kr-caption">
-                      {language === 'hi' ? 'उपयुक्तता' : 'Fit Score'}
+                    <Chip tone={isTop ? 'emerald' : 'neutral'} className="whitespace-normal text-right">
+                      {language === 'hi' ? fit.labelHi : fit.labelEn}
+                    </Chip>
+                    <p className="kr-caption mt-1">
+                      {language === 'hi' ? 'नियम आधारित मार्गदर्शन' : 'Rule-based guidance'}
                     </p>
                   </div>
                 </div>
 
-                <div className="kr-meter mt-2.5" role="img" aria-label={`${rec.fitScore}%`}>
+                <div
+                  className="kr-meter mt-2.5"
+                  role="img"
+                  aria-label={language === 'hi' ? fit.labelHi : fit.labelEn}
+                >
                   <div className="kr-meter__fill" style={{ width: `${rec.fitScore}%` }} />
                 </div>
 
@@ -310,6 +316,16 @@ export const SowingAdvisorCard: React.FC<SowingAdvisorCardProps> = ({
                 )}
 
                 <p className="kr-caption mt-2.5">{language === 'hi' ? rec.tipHi : rec.tipEn}</p>
+
+                {/* Spec §9 — verified market context (descriptive only, never affects ranking) */}
+                {rec.market.available ? (
+                  <p className="mt-2.5 flex items-start gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] text-emerald-900">
+                    <IndianRupee className="mt-0.5 size-3.5 shrink-0 text-[color:var(--kr-deep-emerald)]" />
+                    <span>{language === 'hi' ? rec.market.noteHi : rec.market.noteEn}</span>
+                  </p>
+                ) : (
+                  <p className="kr-caption mt-2.5">{language === 'hi' ? rec.market.noteHi : rec.market.noteEn}</p>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-[color:var(--kr-soft-border)] pt-2.5">
@@ -440,6 +456,7 @@ export const SowingAdvisorCard: React.FC<SowingAdvisorCardProps> = ({
       </div>
 
       <p className="kr-caption">{language === 'hi' ? sowingPlan.disclaimerHi : sowingPlan.disclaimerEn}</p>
+      <p className="kr-caption">{language === 'hi' ? sowingPlan.marketAssumptionHi : sowingPlan.marketAssumptionEn}</p>
     </PremiumCard>
   );
 };

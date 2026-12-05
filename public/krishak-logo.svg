@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 768" role="img" aria-labelledby="title desc">
+  <title id="title">Krishak</title>
+  <desc id="desc">A farmer driving a traditional bullock cart across green fields beneath a golden sun, with the Krishak wordmark.</desc>
+  <defs>
+    <radialGradient id="sun" cx="45%" cy="38%" r="65%">
+      <stop offset="0" stop-color="#ffe889"/>
+      <stop offset=".74" stop-color="#ffc52e"/>
+      <stop offset="1" stop-color="#f2a914"/>
+    </radialGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#4f9e16"/>
+      <stop offset=".52" stop-color="#167319"/>
+      <stop offset="1" stop-color="#07521e"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#52a900"/>
+      <stop offset="1" stop-color="#176600"/>
+    </linearGradient>
+  </defs>
+  <g id="mark">
+    <circle cx="494" cy="325" r="218" fill="url(#sun)"/>
+    <g fill="none" stroke="#146323" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M250 438c-13-73-43-107-73-130 56 4 105 37 124 114M282 422c-3-84-27-134-57-170 62 22 101 72 109 157M316 421c7-73 26-119 57-158-62 16-104 58-127 134M346 423c22-76 58-114 101-143-67 4-120 39-159 115" stroke-width="18"/>
+      <path d="M201 438c-12-53-39-76-67-90 49-1 88 21 110 62M326 421c18-62 49-91 88-111" stroke-width="10"/>
+    </g>
+
+    <g fill="#171710" stroke="#171710" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Cart bed and shafts -->
+      <path d="M244 427h275l30 18-22 18H257l-21-13z"/>
+      <path d="M493 443 682 467l55 20-7 11-67-14-184-20z" stroke-width="12"/>
+      <path d="M649 476 785 486" fill="none" stroke-width="10"/>
+      <!-- Cart wheel -->
+      <circle cx="379" cy="522" r="102" fill="none" stroke-width="17"/>
+      <circle cx="379" cy="522" r="13"/>
+      <g fill="none" stroke-width="10">
+        <path d="M379 425v194M282 522h194M311 454l136 136M447 454 311 590"/>
+        <path d="M346 427l66 190M284 489l190 66M412 427l-66 190M474 489l-190 66"/>
+      </g>
+      <!-- Farmer seated on the cart -->
+      <path d="M477 406c5-47 27-76 57-93l34 6c18 9 29 29 30 50l49 26-13 17-73-16-22-27-8 44z"/>
+      <path d="M527 314c-8-15 0-35 20-43 5-17 29-24 48-16 16 6 21 19 14 31l-22 13-4 17-31 7z"/>
+      <path d="M546 273c16-14 37-18 57-10l-1 12c-14 6-31 5-47 2z"/>
+      <path d="M578 363c22 20 49 34 83 39l-8 18c-42-3-72-14-97-34z"/>
+      <!-- Yoke and two oxen, facing right -->
+      <path d="M667 425v39m0-30 28-9m-28 9-28-9" fill="none" stroke-width="9"/>
+      <g>
+        <path d="M680 461c22-21 60-24 93-12l34-10 24 11-8 19-29 7c-17 17-54 19-84 11l-25 17-11-8 16-22z"/>
+        <path d="M757 447c4-20 20-30 37-28l13 13-7 15m-1-19 17-12 8 5-10 19" fill="none" stroke-width="7"/>
+        <path d="M706 486v40m43-39 6 39" fill="none" stroke-width="9"/>
+        <path d="M736 462c20-20 54-20 82-8l29-8 20 12-10 18-26 5c-17 14-48 16-72 7l-20 13-10-7 14-20z"/>
+        <path d="M811 447c5-18 20-27 36-24l12 12-8 14m0-16 16-11 8 6-10 17" fill="none" stroke-width="7"/>
+        <path d="M769 490v38m42-40 7 39" fill="none" stroke-width="9"/>
+      </g>
+      <path d="M755 476c-5-16-2-30 8-41m111 39c-2-14-9-23-19-30" fill="none" stroke-width="7"/>
+    </g>
+
+    <!-- Green field ribbons -->
+    <path d="M112 672c240-94 531-133 850-130-255 16-464 68-633 154z" fill="url(#field)"/>
+    <path d="M420 709c315-167 712-214 1080-154-322-25-630 42-895 208z" fill="url(#field)"/>
+    <path d="M713 753c288-150 601-184 1030-105-359-29-629 36-878 120z" fill="#176d17"/>
+  </g>
+
+  <text x="730" y="491" fill="#171710" font-family="Manrope, Arial, Helvetica, sans-serif" font-size="326" font-weight="800" letter-spacing="-17">Krishak</text>
+  <!-- New leaf emerging from the final letter -->
+  <g fill="url(#leaf)" stroke="#176600" stroke-width="5" stroke-linejoin="round">
+    <path d="M1681 287c-9-98 45-173 147-201-13 91-60 160-147 201z"/>
+    <path d="M1680 288c-68-92-145-110-230-70 48 73 122 101 230 70z"/>
+  </g>
+  <path d="M1682 292c28-86 76-142 139-184M1681 292c-58-55-112-77-170-74" fill="none" stroke="#397d10" stroke-width="7" stroke-linecap="round"/>
+</svg>

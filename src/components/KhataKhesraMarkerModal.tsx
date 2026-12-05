@@ -16,7 +16,6 @@ import {
 import type { FarmRecord } from '../services/demoData';
 import {
   calculatePolygonAreaHectares,
-  createDefaultRectangleAroundPoint,
   isValidCoordinates,
   type LatLngPoint,
 } from '../utils/geo';
@@ -82,8 +81,8 @@ export const KhataKhesraMarkerModal: React.FC<KhataKhesraMarkerModalProps> = ({
   const [areaUnit, setAreaUnit] = useState<LandAreaUnit>('HECTARE');
   const [centerLat, setCenterLat] = useState<number>(activeFarm.centerLat);
   const [centerLng, setCenterLng] = useState<number>(activeFarm.centerLng);
-  const [boundaryPoints, setBoundaryPoints] = useState<LatLngPoint[]>(() =>
-    createDefaultRectangleAroundPoint(activeFarm.centerLat, activeFarm.centerLng, 2.0)
+  const [boundaryPoints, setBoundaryPoints] = useState<LatLngPoint[]>(
+    () => activeFarm.boundaryPoints
   );
   const [mapViewKey, setMapViewKey] = useState<number>(0);
 
@@ -197,10 +196,10 @@ export const KhataKhesraMarkerModal: React.FC<KhataKhesraMarkerModalProps> = ({
   };
 
   const applyPlaceHit = (hit: IndiaPlaceSearchResult) => {
-    const rect = createDefaultRectangleAroundPoint(hit.lat, hit.lng, convertedHectares);
+    // Centre the map on the matched place only — the farmer draws the true boundary.
     setCenterLat(hit.lat);
     setCenterLng(hit.lng);
-    setBoundaryPoints(rect);
+    setBoundaryPoints([]);
     if (hit.village) setVillage(hit.village);
     if (hit.district) setDistrict(hit.district);
     if (hit.state) setStateName(hit.state);
@@ -223,11 +222,7 @@ export const KhataKhesraMarkerModal: React.FC<KhataKhesraMarkerModalProps> = ({
   const handleUnitOrAreaChange = (nextVal: string, nextUnit: LandAreaUnit) => {
     setAreaValue(nextVal);
     setAreaUnit(nextUnit);
-    const nextHa = convertAreaToHectares(Number(nextVal), nextUnit);
-    if (nextHa > 0 && nextHa <= 5000) {
-      const rect = createDefaultRectangleAroundPoint(centerLat, centerLng, nextHa);
-      setBoundaryPoints(rect);
-    }
+    // Area is descriptive metadata only — it never fabricates a boundary polygon.
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -266,19 +261,20 @@ export const KhataKhesraMarkerModal: React.FC<KhataKhesraMarkerModalProps> = ({
       );
       return;
     }
+    if (boundaryPoints.length < 3) {
+      setError(
+        language === 'hi'
+          ? 'कृपया मानचित्र पर अपनी खेत की सीमा खींचें (कम से कम 3 कोने)। कोई वर्ग स्वतः नहीं बनाया जाता।'
+          : 'Please draw your field boundary on the map (at least 3 corners). No square is auto-created.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
       const now = new Date().toISOString();
-      const resolvedBoundary =
-        boundaryPoints.length >= 3
-          ? boundaryPoints
-          : createDefaultRectangleAroundPoint(centerLat, centerLng, convertedHectares);
-
-      const finalArea =
-        boundaryPoints.length >= 3
-          ? calculatePolygonAreaHectares(resolvedBoundary) || convertedHectares
-          : convertedHectares;
+      const resolvedBoundary = boundaryPoints;
+      const finalArea = calculatePolygonAreaHectares(resolvedBoundary) || convertedHectares;
 
       const labelPlot =
         language === 'hi'

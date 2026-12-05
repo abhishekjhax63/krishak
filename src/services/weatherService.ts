@@ -14,6 +14,10 @@ export interface LiveWeatherData {
   windKmh: number;
   weatherCode: number;
   daily: DailyForecastPoint[];
+  /** Max precipitation probability today (%), when the provider returns it. */
+  precipProbabilityPct?: number;
+  /** FAO-56 reference evapotranspiration today (mm), when the provider returns it. */
+  et0Mm?: number;
 }
 
 export function describeWeatherCode(code: number, lang: 'en' | 'hi'): string {
@@ -41,15 +45,21 @@ function validateAndNormalizeOpenMeteo(
     throw new Error('Malformed Open-Meteo response.');
   }
 
-  const dailyPoints: DailyForecastPoint[] = daily.time.map((dateStr, i) => ({
-    date: String(dateStr),
-    tempMaxC: Number((daily.temperature_2m_max as number[])?.[i] ?? 0),
-    tempMinC: Number((daily.temperature_2m_min as number[])?.[i] ?? 0),
-    rainfallMm: Number((daily.precipitation_sum as number[])?.[i] ?? 0),
-    humidityMaxPct: Number((daily.relative_humidity_2m_max as number[])?.[i] ?? 65),
-    windMaxKmh: Number((daily.wind_speed_10m_max as number[])?.[i] ?? 10),
-    weatherCode: Number((daily.weather_code as number[])?.[i] ?? 0),
-  }));
+  const dailyPoints: DailyForecastPoint[] = daily.time.map((dateStr, i) => {
+    const precipProb = (daily.precipitation_probability_max as number[])?.[i];
+    const et0 = (daily.et0_fao_evapotranspiration as number[])?.[i];
+    return {
+      date: String(dateStr),
+      tempMaxC: Number((daily.temperature_2m_max as number[])?.[i] ?? 0),
+      tempMinC: Number((daily.temperature_2m_min as number[])?.[i] ?? 0),
+      rainfallMm: Number((daily.precipitation_sum as number[])?.[i] ?? 0),
+      humidityMaxPct: Number((daily.relative_humidity_2m_max as number[])?.[i] ?? 65),
+      windMaxKmh: Number((daily.wind_speed_10m_max as number[])?.[i] ?? 10),
+      weatherCode: Number((daily.weather_code as number[])?.[i] ?? 0),
+      ...(Number.isFinite(precipProb) ? { precipProbabilityPct: Number(precipProb) } : {}),
+      ...(Number.isFinite(et0) ? { et0Mm: Number(Number(et0).toFixed(2)) } : {}),
+    };
+  });
 
   return {
     farmId,
@@ -64,6 +74,10 @@ function validateAndNormalizeOpenMeteo(
     windKmh: Number(current.wind_speed_10m ?? 0),
     weatherCode: Number(current.weather_code ?? 0),
     daily: dailyPoints,
+    ...(dailyPoints[0]?.precipProbabilityPct !== undefined
+      ? { precipProbabilityPct: dailyPoints[0].precipProbabilityPct }
+      : {}),
+    ...(dailyPoints[0]?.et0Mm !== undefined ? { et0Mm: dailyPoints[0].et0Mm } : {}),
   };
 }
 

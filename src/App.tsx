@@ -21,6 +21,7 @@ import {
   FileText,
   Globe,
   Home,
+  IndianRupee,
   LandPlot,
   Layers,
   MapPin,
@@ -28,8 +29,6 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
-  User as UserIcon,
-  WifiOff,
   X,
 } from 'lucide-react';
 import './i18n/i18n';
@@ -57,12 +56,31 @@ import {
 } from './services/offlineDb';
 import { calculateFinancialScenario } from './utils/financialSimulator';
 import { evaluateDeterministicCropRisk } from './utils/riskEngine';
-import { recommendCropsForPlot, type SowingRecommendationItem } from './utils/sowingAdvisor';
+import {
+  buildMarketOutlook,
+  describeFitBand,
+  recommendCropsForPlot,
+  type MarketOutlookInput,
+  type SowingRecommendationItem,
+} from './utils/sowingAdvisor';
+import { fetchMandiPrices } from './services/mandiService';
+import {
+  buildDeterministicPlan,
+  loadActionHistory,
+  loadDailyActionPlan,
+  recordActionCompletion,
+  type ActionCompletionRecord,
+} from './services/actionPlanService';
+import {
+  computeIrrigationAdvice,
+  type FarmerMoistureReading,
+  type IrrigationLogEntry,
+} from './utils/irrigationAdvisor';
+import type { DailyAction, DailyActionPlan } from './utils/dailyActionPlan';
 import { generatePlotLinkedAlerts, formatKhataKhesraTagHi, formatKhataKhesraTag } from './utils/plotAlerts';
 import {
   calculatePolygonCentroid,
   calculatePolygonPerimeterM,
-  createDefaultRectangleAroundPoint,
   type LatLngPoint,
 } from './utils/geo';
 import { runMonitoringCycle } from './utils/monitoringEngine';
@@ -104,13 +122,17 @@ import {
   type RiskHistoryEntry,
 } from './services/riskHistory';
 import type { VoiceAction } from './utils/voiceCommands';
+import type { MandiAlertDraft } from './components/MandiView';
 import {
   requestBrowserLiveCoordinates,
   reverseGeocodeCoordinates,
   type ReverseGeocodeResult,
 } from './services/locationPlotService';
 import { exportBilingualFarmReportPdf } from './services/reportPdf';
-import { KrishakLogo } from './components/KrishakLogo';
+import { shouldLaunchAppExperience } from './utils/appRuntime';
+import { AnimatePresence } from 'motion/react';
+import { AppSplash } from './components/AppSplash';
+import { AppStatusBar } from './components/AppStatusBar';
 import {
   AppSidebar,
   AppTopbar,
@@ -121,23 +143,56 @@ import {
   type ShellNavGroup,
 } from './components/AppShell';
 import { OnboardingCarousel } from './components/OnboardingCarousel';
-import { LandingPage } from './components/LandingPage';
 import { AuthScreen } from './components/AuthScreen';
 import { DashboardView, type NavTab } from './components/DashboardView';
-import { FarmsManagerView } from './components/FarmsManagerView';
-import { CropCareView } from './components/CropCareView';
 import { RiskShieldView } from './components/RiskShieldView';
-import { FinancialSimulatorView } from './components/FinancialSimulatorView';
-import { DisasterIntelligenceView } from './components/DisasterIntelligenceView';
-import { SavedLandsView } from './components/SavedLandsView';
 import { FarmProfileView } from './components/FarmProfileView';
 import { NotificationCenter } from './components/NotificationCenter';
-import { DigitalTwinView } from './components/DigitalTwinView';
 import { ReportsAlertsView } from './components/ReportsAlertsView';
 import { VoiceAssistantOrb } from './components/VoiceAssistantOrb';
 import { PWAInstallButton, useOnlineStatus } from './components/PWAInstallButton';
 import { KhataKhesraMarkerModal } from './components/KhataKhesraMarkerModal';
 import { UserProfileMenu } from './components/UserProfileMenu';
+
+/* --------------------------------------------------------------------------
+   Phase 21 — route-based code splitting.
+   The cinematic landing page and the heavy map / chart modules are loaded on
+   demand, so the installed application never downloads the marketing bundle
+   and first paint stays small on basic Android devices.
+   -------------------------------------------------------------------------- */
+const LandingPage = React.lazy(() =>
+  import('./components/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+const FarmsManagerView = React.lazy(() =>
+  import('./components/FarmsManagerView').then((m) => ({ default: m.FarmsManagerView })),
+);
+const CropCareView = React.lazy(() =>
+  import('./components/CropCareView').then((m) => ({ default: m.CropCareView })),
+);
+const FinancialSimulatorView = React.lazy(() =>
+  import('./components/FinancialSimulatorView').then((m) => ({ default: m.FinancialSimulatorView })),
+);
+const DisasterIntelligenceView = React.lazy(() =>
+  import('./components/DisasterIntelligenceView').then((m) => ({ default: m.DisasterIntelligenceView })),
+);
+const SavedLandsView = React.lazy(() =>
+  import('./components/SavedLandsView').then((m) => ({ default: m.SavedLandsView })),
+);
+const DigitalTwinView = React.lazy(() =>
+  import('./components/DigitalTwinView').then((m) => ({ default: m.DigitalTwinView })),
+);
+const MandiView = React.lazy(() =>
+  import('./components/MandiView').then((m) => ({ default: m.MandiView })),
+);
+
+/** Lightweight, non-blocking placeholder shown while a lazy module loads. */
+function ModuleFallback() {
+  return (
+    <div className="flex min-h-[45vh] items-center justify-center" role="status" aria-live="polite">
+      <span className="size-8 animate-spin rounded-full border-2 border-[color:var(--kr-app-border)] border-t-[color:var(--kr-accent-lime)]" />
+    </div>
+  );
+}
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -147,12 +202,22 @@ export default function App() {
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
+  /**
+   * Spec Phase 2 — the installed app (or the dedicated /app route) launches the
+   * application experience; a plain browser visit keeps the cinematic website.
+   */
+  const appExperience =
+    typeof window !== 'undefined' && (shouldLaunchAppExperience() || initialAutostart);
+
   const [stage, setStage] = useState<'landing' | 'onboarding' | 'auth' | 'app'>(
     initialAutostart ? 'app' : 'landing'
   );
   const [isDemoMode, setIsDemoMode] = useState<boolean>(initialAutostart);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  // Spec Phase 3 — the splash hides only after real initialization completes.
+  const [splashDone, setSplashDone] = useState(!appExperience);
+  const splashStartRef = useRef<number>(Date.now());
 
   const [language, setLanguage] = useState<'en' | 'hi'>(
     i18n.language === 'hi' ? 'hi' : 'en'
@@ -161,6 +226,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [villageSearchQuery, setVillageSearchQuery] = useState('');
   const [disasterHighRiskOnly, setDisasterHighRiskOnly] = useState(false);
+  // Phase 11/22 — bump to open the KRISHAK AI assistant from a land card.
+  const [assistantOpenSignal, setAssistantOpenSignal] = useState(0);
 
   const initialSavedName =
     typeof window !== 'undefined' ? window.localStorage.getItem('krishak_farmer_name') || '' : '';
@@ -212,6 +279,8 @@ export default function App() {
   const [observations, setObservations] = useState<ObservationRecord[]>(DEMO_OBSERVATIONS);
   const [screenings, setScreenings] = useState<CropScreeningRecord[]>([]);
   const [scenarios, setScenarios] = useState<SavedScenarioRecord[]>([]);
+  /** Spec §9 — verified mandi signals fed into the market-aware crop planner. */
+  const [marketSignals, setMarketSignals] = useState<MarketOutlookInput[]>([]);
 
   const [weather, setWeather] = useState<LiveWeatherData | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
@@ -228,6 +297,14 @@ export default function App() {
   } | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+
+  // ---- Spec §9/§11: daily action plan + irrigation intelligence state ----
+  const [dailyActionPlan, setDailyActionPlan] = useState<DailyActionPlan | null>(null);
+  const [dailyActionPlanLoading, setDailyActionPlanLoading] = useState(false);
+  const [dailyActionPlanError, setDailyActionPlanError] = useState<string | null>(null);
+  const [actionHistory, setActionHistory] = useState<ActionCompletionRecord[]>([]);
+  const [irrigationLogs, setIrrigationLogs] = useState<IrrigationLogEntry[]>([]);
+  const [moistureByFarm, setMoistureByFarm] = useState<Record<string, FarmerMoistureReading>>({});
 
   // ---- Phase 8/9/10/15/17: smart alerts + background monitoring state ----
   const [notifications, setNotifications] = useState<KrishakNotification[]>(() =>
@@ -282,6 +359,27 @@ export default function App() {
     });
   }, [activeFarm, weather]);
 
+  // Spec §9 — fetch verified AGMARKNET signals for the active land's state/district.
+  // Best-effort only: with no API key or no connectivity this resolves to an empty
+  // list and the planner simply shows "no verified price available" — never a guess.
+  useEffect(() => {
+    let cancelled = false;
+    fetchMandiPrices({
+      state: activeFarm.state || 'Bihar',
+      district: activeFarm.district || undefined,
+      limit: 300,
+    })
+      .then((res) => {
+        if (!cancelled) setMarketSignals(buildMarketOutlook(res.records ?? []));
+      })
+      .catch(() => {
+        if (!cancelled) setMarketSignals([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFarm.state, activeFarm.district]);
+
   // Compute deterministic Indian crop sowing recommendations for the active parcel
   const sowingPlan = useMemo(
     () =>
@@ -291,8 +389,29 @@ export default function App() {
         irrigationMethod: activeFarm.irrigationMethod,
         currentTempC: weather?.currentTempC,
         dailyForecast: weather?.daily,
+        marketOutlook: marketSignals,
       }),
-    [activeFarm.soilType, activeFarm.drainageCondition, activeFarm.irrigationMethod, weather]
+    [activeFarm.soilType, activeFarm.drainageCondition, activeFarm.irrigationMethod, weather, marketSignals]
+  );
+
+  // Farmer-reported field moisture is kept separate from any modeled moisture.
+  const farmerMoisture: FarmerMoistureReading = moistureByFarm[activeFarm.id] ?? 'UNKNOWN';
+
+  // Spec §11 — Smart Irrigation Intelligence (ETc = Kc × ET0 when ET0 exists).
+  const irrigationAdvice = useMemo(
+    () =>
+      computeIrrigationAdvice({
+        cropType: activeFarm.cropType,
+        cropStage: activeFarm.cropStage,
+        areaHectares: activeFarm.areaHectares,
+        drainageCondition: activeFarm.drainageCondition,
+        irrigationMethod: activeFarm.irrigationMethod,
+        et0Mm: weather?.et0Mm ?? null,
+        dailyForecast: weather?.daily,
+        farmerMoisture,
+        et0Source: weather ? `${weather.provider} ET0 (FAO-56)` : undefined,
+      }),
+    [activeFarm, weather, farmerMoisture]
   );
 
   // Generate dynamic plot-linked updates & alerts tagged with Khata/Khesra & live weather
@@ -692,6 +811,39 @@ export default function App() {
     return () => unsub();
   }, [language]);
 
+  /* ------------------------------------------------------------------ Phase 2/3
+     Application launch: route the installed app / the /app entry to the right
+     destination once the real session restore finishes, then release the splash.
+     ------------------------------------------------------------------------- */
+  useEffect(() => {
+    if (!appExperience || !authReady) return;
+    if (user || isDemoMode) {
+      setStage('app');
+      return;
+    }
+    const onboarded =
+      typeof window !== 'undefined' && window.localStorage.getItem('krishak_onboarded') === '1';
+    setStage(onboarded ? 'auth' : 'onboarding');
+  }, [appExperience, authReady, user, isDemoMode]);
+
+  useEffect(() => {
+    if (!appExperience || splashDone || !authReady) return;
+    const elapsed = Date.now() - splashStartRef.current;
+    const wait = Math.max(0, 1400 - elapsed); // keep the animation ~1–2s
+    const timer = window.setTimeout(() => setSplashDone(true), wait);
+    return () => window.clearTimeout(timer);
+  }, [appExperience, authReady, splashDone]);
+
+  const splashStatusEn = isOnline
+    ? 'Restoring your saved farms and session…'
+    : 'You are offline — showing your saved farms.';
+  const splashStatusHi = isOnline
+    ? 'आपके सहेजे गए खेत और सत्र बहाल हो रहे हैं…'
+    : 'आप ऑफ़लाइन हैं — सहेजे गए खेत दिखाए जा रहे हैं।';
+  const handleSplashRetry = () => {
+    if (typeof window !== 'undefined') window.location.reload();
+  };
+
   // Firestore real-time farm listeners when authenticated
   useEffect(() => {
     if (!authReady || !user || isDemoMode) return;
@@ -731,7 +883,12 @@ export default function App() {
             expectedPricePerQuintal: Number(data.expectedPricePerQuintal),
             centerLat: lat,
             centerLng: lng,
-            boundaryPoints: createDefaultRectangleAroundPoint(lat, lng, area),
+            // Real stored geometry only — never fabricate a rectangle if absent.
+            boundaryPoints: Array.isArray(data.boundaryPoints)
+              ? (data.boundaryPoints as LatLngPoint[]).filter(
+                  (p) => p && typeof p.lat === 'number' && typeof p.lng === 'number'
+                )
+              : [],
             alertPreferences: data.alertPreferences ?? DEFAULT_LAND_ALERT_PREFS,
             boundarySource: (typeof data.boundarySource === 'string'
               ? data.boundarySource
@@ -867,6 +1024,144 @@ export default function App() {
       cancelled = true;
     };
   }, [stage, activeFarm.id, activeFarm.centerLat, activeFarm.centerLng]);
+
+  /**
+   * Spec §9/§11 — restores the per-parcel irrigation inputs, irrigation log and
+   * completed-action history from IndexedDB so they survive reloads and work
+   * offline.
+   */
+  useEffect(() => {
+    if (stage !== 'app') return;
+    let cancelled = false;
+    const farmId = activeFarm.id;
+    void (async () => {
+      const [moisture, logs, history] = await Promise.all([
+        loadCachedState<FarmerMoistureReading>(`krishak_moisture:${farmId}`),
+        loadCachedState<IrrigationLogEntry[]>(`krishak_irrigation_logs:${farmId}`),
+        loadActionHistory(farmId),
+      ]);
+      if (cancelled) return;
+      if (moisture?.value) {
+        setMoistureByFarm((prev) => ({ ...prev, [farmId]: moisture.value }));
+      }
+      setIrrigationLogs(Array.isArray(logs?.value) ? logs.value : []);
+      setActionHistory(history);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, activeFarm.id]);
+
+  const planRequest = useMemo(
+    () => ({
+      farm: activeFarm,
+      weather,
+      risk: riskAssessment,
+      irrigation: irrigationAdvice,
+      farmerMoisture,
+      language,
+      geminiConfigured,
+    }),
+    [activeFarm, weather, riskAssessment, irrigationAdvice, farmerMoisture, language, geminiConfigured]
+  );
+
+  /**
+   * Spec §9 — the deterministic plan renders immediately; the Gemini narrative
+   * replaces it only after client-side validation succeeds.
+   */
+  useEffect(() => {
+    if (stage !== 'app') return;
+    if (!weather) {
+      setDailyActionPlan(null);
+      return;
+    }
+    let cancelled = false;
+    setDailyActionPlanLoading(true);
+    setDailyActionPlanError(null);
+    setDailyActionPlan(buildDeterministicPlan(planRequest));
+    loadDailyActionPlan(planRequest)
+      .then((plan) => {
+        if (!cancelled) setDailyActionPlan(plan);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDailyActionPlanError(err instanceof Error ? err.message : 'Unable to build the action plan.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDailyActionPlanLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, weather, planRequest]);
+
+  const handleRefreshActionPlan = () => {
+    if (!weather) return;
+    setDailyActionPlanLoading(true);
+    setDailyActionPlanError(null);
+    setDailyActionPlan(buildDeterministicPlan(planRequest));
+    void loadDailyActionPlan(planRequest)
+      .then((plan) => setDailyActionPlan(plan))
+      .catch((err) =>
+        setDailyActionPlanError(err instanceof Error ? err.message : 'Unable to build the action plan.')
+      )
+      .finally(() => setDailyActionPlanLoading(false));
+  };
+
+  const completedActionIds = useMemo(() => actionHistory.map((r) => r.actionId), [actionHistory]);
+
+  const handleToggleActionComplete = async (action: DailyAction) => {
+    const farmId = activeFarm.id;
+    if (actionHistory.some((r) => r.actionId === action.id)) {
+      const next = actionHistory.filter((r) => r.actionId !== action.id);
+      setActionHistory(next);
+      await saveCachedState(`krishak_action_history:${farmId}`, next);
+      return;
+    }
+    const next = await recordActionCompletion({
+      actionId: action.id,
+      farmId,
+      titleEn: action.titleEn,
+      titleHi: action.titleHi,
+      source: dailyActionPlan?.source ?? 'RULE_BASED',
+      completedAt: new Date().toISOString(),
+    });
+    setActionHistory(next);
+  };
+
+  const handleChangeFarmerMoisture = (reading: FarmerMoistureReading) => {
+    const farmId = activeFarm.id;
+    setMoistureByFarm((prev) => ({ ...prev, [farmId]: reading }));
+    void saveCachedState(`krishak_moisture:${farmId}`, reading);
+  };
+
+  const handleLogIrrigation = () => {
+    const volume = irrigationAdvice.netVolumeM3;
+    const entry: IrrigationLogEntry = {
+      id: `irr-${activeFarm.id}-${Date.now()}`,
+      farmId: activeFarm.id,
+      loggedAt: new Date().toISOString(),
+      volumeM3: volume,
+      noteEn: volume !== null ? `Irrigation logged: about ${volume} m³ applied.` : 'Irrigation logged.',
+      noteHi:
+        volume !== null
+          ? `सिंचाई दर्ज: लगभग ${volume} घन मीटर पानी दिया गया।`
+          : 'सिंचाई दर्ज की गई।',
+    };
+    const next = [entry, ...irrigationLogs].slice(0, 50);
+    setIrrigationLogs(next);
+    void saveCachedState(`krishak_irrigation_logs:${activeFarm.id}`, next);
+    // Mirrored into the observation timeline so the Digital Twin shows it.
+    void handleAddObservation({
+      id: entry.id,
+      farmId: activeFarm.id,
+      cropType: activeFarm.cropType,
+      stage: activeFarm.cropStage,
+      note: language === 'hi' ? entry.noteHi : entry.noteEn,
+      createdAt: entry.loggedAt,
+    });
+  };
 
   const switchLanguage = (target?: 'en' | 'hi') => {
     const next = target ?? (language === 'en' ? 'hi' : 'en');
@@ -1185,6 +1480,22 @@ export default function App() {
     setBaseAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, isRead: true } : a)));
   };
 
+  // ---- Mandi price alerts → existing KRISHAK notification centre (Phase 8) ----
+  const handleMandiAlert = (draft: MandiAlertDraft) => {
+    const alert: AlertItem = {
+      id: `mandi-alert-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      farmId: draft.farmId,
+      titleEn: draft.titleEn,
+      titleHi: draft.titleHi,
+      messageEn: draft.messageEn,
+      messageHi: draft.messageHi,
+      severity: draft.severity,
+      isRead: false,
+      createdAt: new Date().toISOString(),
+    };
+    setBaseAlerts((prev) => [alert, ...prev]);
+  };
+
   // ---- Smart notification handlers (Phase 9 / 10) ----
   const handleMarkNotificationRead = (id: string, isRead = true) => {
     const uid = user?.uid || (isDemoMode ? 'demo-user' : 'local-user');
@@ -1288,8 +1599,8 @@ export default function App() {
     const topRec = sowingPlan.recommendations[0];
     const topSowingText = topRec
       ? language === 'hi'
-        ? `${topRec.nameHi} (${topRec.fitScore}% उपयुक्त)`
-        : `${topRec.nameEn} (${topRec.fitScore}% match)`
+        ? `${topRec.nameHi} (${describeFitBand(topRec.fitScore).labelHi})`
+        : `${topRec.nameEn} (${describeFitBand(topRec.fitScore).labelEn})`
       : null;
 
     exportBilingualFarmReportPdf({
@@ -1370,74 +1681,78 @@ export default function App() {
       case 'READ_ALERTS':
         setActiveTab('reports');
         break;
+      case 'OPEN_MANDI':
+        setActiveTab('mandi');
+        break;
     }
   };
 
-  if (stage === 'landing') {
-    return (
-      <LandingPage
-        language={language}
-        onToggleLanguage={() => switchLanguage()}
-        onLogin={() => setStage('auth')}
-        onSignup={() => setStage('auth')}
-      />
+  const startDemoMode = (farmerName = customFarmerName) => {
+    const cleanName = farmerName.trim().replace(/\s*\(Demo\)$/i, '') || 'Rajeshwar Prasad';
+    setIsDemoMode(true);
+    setCustomFarmerName(cleanName);
+    setFarms(
+      DEMO_FARMS.map((farm, idx) => ({
+        ...farm,
+        farmerName: cleanName,
+        farmName: idx === 0 ? `${cleanName}'s ${farm.farmName}` : farm.farmName,
+      }))
     );
-  }
+    setActiveFarmId(DEMO_FARMS[0].id);
+    setActiveTab('dashboard');
+    setBaseAlerts(DEMO_ALERTS);
+    setObservations(DEMO_OBSERVATIONS);
+    setScreenings([]);
+    setScenarios([]);
+    setWeather(null);
+    setWeatherError(null);
+    setLiveLocationSuccess(null);
+    setLiveLocationError(null);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('krishak_farmer_name', cleanName);
+    }
+    setStage('app');
+  };
 
-  if (stage === 'onboarding') {
-    return (
+  let content: React.ReactNode;
+
+  if (stage === 'landing') {
+    // Installed app must never load the cinematic marketing landing page
+    // (spec Phase 2 + Phase 21) — the splash covers this state instead.
+    content = appExperience ? null : (
+      <React.Suspense fallback={<div className="min-h-screen bg-[color:var(--kr-app-bg)]" />}>
+        <LandingPage
+          language={language}
+          onToggleLanguage={() => switchLanguage()}
+          onLogin={() => setStage('auth')}
+          onSignup={() => setStage('auth')}
+        />
+      </React.Suspense>
+    );
+  } else if (stage === 'onboarding') {
+    content = (
       <OnboardingCarousel
         language={language}
         onToggleLanguage={() => switchLanguage()}
         onComplete={(mode) => {
-          if (mode === 'demo' && customFarmerName.trim()) {
-            setIsDemoMode(true);
-            setFarms(
-              DEMO_FARMS.map((f, idx) => ({
-                ...f,
-                farmerName: customFarmerName.trim(),
-                farmName: idx === 0 ? `${customFarmerName.trim()}'s ${f.farmName}` : f.farmName,
-              }))
-            );
-            setActiveFarmId(DEMO_FARMS[0].id);
-            setStage('app');
-          } else {
-            setStage('auth');
-          }
+          if (typeof window !== 'undefined') window.localStorage.setItem('krishak_onboarded', '1');
+          if (mode === 'demo') startDemoMode();
+          else setStage('auth');
         }}
       />
     );
-  }
-
-  if (stage === 'auth' && !user && !isDemoMode) {
-    return (
+  } else if (stage === 'auth' && !user && !isDemoMode) {
+    content = (
       <AuthScreen
         language={language}
         initialName={customFarmerName}
         onToggleLanguage={() => switchLanguage()}
         onBackHome={() => setStage('landing')}
         onNameCaptured={handleApplyFarmerName}
-        onEnterDemoMode={(enteredName) => {
-          const cleanName = enteredName.trim();
-          setIsDemoMode(true);
-          setCustomFarmerName(cleanName);
-          if (typeof window !== 'undefined') {
-            window.localStorage.setItem('krishak_farmer_name', cleanName);
-          }
-          setFarms(
-            DEMO_FARMS.map((f, idx) => ({
-              ...f,
-              farmerName: cleanName,
-              farmName: idx === 0 ? `${cleanName}'s ${f.farmName}` : f.farmName,
-            }))
-          );
-          setActiveFarmId(DEMO_FARMS[0].id);
-          setStage('app');
-        }}
+        onEnterDemoMode={startDemoMode}
       />
     );
-  }
-
+  } else {
   const farmerDisplayName =
     customFarmerName || user?.displayName || activeFarm.farmerName || 'Rajeshwar Prasad';
 
@@ -1451,6 +1766,7 @@ export default function App() {
     { id: 'riskShield', label: t('nav.riskShield'), icon: <ShieldCheck className="w-4 h-4" /> },
     { id: 'disaster', label: t('nav.disaster'), icon: <ShieldAlert className="w-4 h-4" /> },
     { id: 'twin', label: t('nav.twin'), icon: <Layers className="w-4 h-4" /> },
+    { id: 'mandi', label: t('nav.mandi'), icon: <IndianRupee className="w-4 h-4" /> },
     { id: 'financial', label: t('nav.financial'), icon: <Calculator className="w-4 h-4" /> },
     { id: 'reports', label: t('nav.alerts'), icon: <Bell className="w-4 h-4" /> },
     ...(isAuthorizedAdmin
@@ -1464,7 +1780,7 @@ export default function App() {
     { id: 'overview', label: t('nav.groups.overview'), ids: ['dashboard', 'savedLands'] },
     { id: 'intelligence', label: t('nav.groups.intelligence'), ids: ['cropCare', 'farms'] },
     { id: 'protection', label: t('nav.groups.protection'), ids: ['riskShield', 'disaster'] },
-    { id: 'management', label: t('nav.groups.management'), ids: ['twin', 'financial'] },
+    { id: 'management', label: t('nav.groups.management'), ids: ['twin', 'mandi', 'financial'] },
     { id: 'other', label: t('nav.groups.other'), ids: ['reports', 'farmProfile'] },
   ];
   const navGroups: ShellNavGroup[] = navGroupDefs
@@ -1561,7 +1877,7 @@ export default function App() {
     />
   ) : null;
 
-  return (
+  content = (
     <div className="kr-app-canvas min-h-screen text-[color:var(--kr-premium-ink)]">
       <AppSidebar
         groups={navGroups}
@@ -1610,12 +1926,12 @@ export default function App() {
           key={activeTab}
           className="kr-module-enter flex-1 w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-6 pb-28 lg:pb-12 max-w-[1500px]"
         >
-        {!isOnline && (
-          <div className="mb-5 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs font-semibold text-amber-900 flex items-center gap-2">
-            <WifiOff className="w-4 h-4 shrink-0" />
-            {t('dashboard.offlineBanner')}
-          </div>
-        )}
+        <AppStatusBar
+          isOnline={isOnline}
+          pendingSyncCount={pendingSyncCount}
+          lastUpdatedAt={weather?.fetchedAt ?? null}
+          language={language}
+        />
 
         {user && !user.emailVerified && !isDemoMode && (
           <div className="mb-5 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900">
@@ -1646,6 +1962,7 @@ export default function App() {
             liveLocationSuccess={liveLocationSuccess}
             onSelectFarm={setActiveFarmId}
             onNavigate={setActiveTab}
+            onOpenAssistant={() => setAssistantOpenSignal((n) => n + 1)}
             onLoadBiharDemo={() => {
               const owner = customFarmerName.trim() || 'Rajeshwar Prasad (Demo)';
               setIsDemoMode(true);
@@ -1666,35 +1983,51 @@ export default function App() {
             onOpenKhataMarker={() => setKhataModalOpen(true)}
             onAdoptRecommendedCrop={handleAdoptRecommendedCrop}
             onUpdateFarmerName={handleApplyFarmerName}
+            dailyActionPlan={dailyActionPlan}
+            dailyActionPlanLoading={dailyActionPlanLoading}
+            dailyActionPlanError={dailyActionPlanError}
+            completedActionIds={completedActionIds}
+            actionHistoryCount={actionHistory.length}
+            onRefreshActionPlan={handleRefreshActionPlan}
+            onToggleActionComplete={handleToggleActionComplete}
+            irrigationAdvice={irrigationAdvice}
+            farmerMoisture={farmerMoisture}
+            onChangeFarmerMoisture={handleChangeFarmerMoisture}
+            irrigationLogs={irrigationLogs}
+            onLogIrrigation={handleLogIrrigation}
           />
         )}
 
         {activeTab === 'farms' && (
-          <FarmsManagerView
-            farms={farms}
-            activeFarm={activeFarm}
-            farmerName={farmerDisplayName}
-            language={language}
-            initialSearchQuery={villageSearchQuery}
-            liveLocationBusy={liveLocationBusy}
-            liveLocationError={liveLocationError}
-            onSelectFarm={setActiveFarmId}
-            onSaveFarm={handleSaveFarm}
-            onDeleteFarm={handleDeleteFarm}
-            onUpdateBoundary={handleUpdateBoundary}
-            onCoverLiveLocationPlot={handleCoverLiveLocationPlot}
-            onOpenKhataMarker={() => setKhataModalOpen(true)}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <FarmsManagerView
+              farms={farms}
+              activeFarm={activeFarm}
+              farmerName={farmerDisplayName}
+              language={language}
+              initialSearchQuery={villageSearchQuery}
+              liveLocationBusy={liveLocationBusy}
+              liveLocationError={liveLocationError}
+              onSelectFarm={setActiveFarmId}
+              onSaveFarm={handleSaveFarm}
+              onDeleteFarm={handleDeleteFarm}
+              onUpdateBoundary={handleUpdateBoundary}
+              onCoverLiveLocationPlot={handleCoverLiveLocationPlot}
+              onOpenKhataMarker={() => setKhataModalOpen(true)}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'cropCare' && (
-          <CropCareView
-            activeFarm={activeFarm}
-            language={language}
-            geminiConfigured={geminiConfigured}
-            screenings={screenings}
-            onSaveScreening={handleSaveScreening}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <CropCareView
+              activeFarm={activeFarm}
+              language={language}
+              geminiConfigured={geminiConfigured}
+              screenings={screenings}
+              onSaveScreening={handleSaveScreening}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'riskShield' && (
@@ -1707,63 +2040,77 @@ export default function App() {
         )}
 
         {activeTab === 'financial' && (
-          <FinancialSimulatorView
-            activeFarm={activeFarm}
-            language={language}
-            savedScenarios={scenarios}
-            onSaveScenario={handleSaveScenario}
-            onExportPdf={handleExportPdf}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <FinancialSimulatorView
+              activeFarm={activeFarm}
+              language={language}
+              savedScenarios={scenarios}
+              onSaveScenario={handleSaveScenario}
+              onExportPdf={handleExportPdf}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'disaster' && (
-          <DisasterIntelligenceView
-            language={language}
-            farms={farms}
-            activeFarm={activeFarm}
-            weather={weather}
-            isDemoMode={isDemoMode}
-            notifications={notifications}
-            riskHistory={riskHistory}
-            onSelectFarm={setActiveFarmId}
-            onOpenFarmAlerts={(farmId) => {
-              setActiveFarmId(farmId);
-              setActiveTab('disaster');
-            }}
-            onAssessmentsComputed={(results, horizon) =>
-              ingestCycle(
-                results,
-                horizon,
-                weather ? (weather.isStaleCache ? 'CACHED' : 'LIVE') : 'UNAVAILABLE',
-                undefined,
-                weather?.fetchedAt
-              )
-            }
-            initialHazard={disasterInitialHazard}
-            highRiskOnly={disasterHighRiskOnly}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <DisasterIntelligenceView
+              language={language}
+              farms={farms}
+              activeFarm={activeFarm}
+              weather={weather}
+              isDemoMode={isDemoMode}
+              notifications={notifications}
+              riskHistory={riskHistory}
+              onSelectFarm={setActiveFarmId}
+              onOpenFarmAlerts={(farmId) => {
+                setActiveFarmId(farmId);
+                setActiveTab('disaster');
+              }}
+              onAssessmentsComputed={(results, horizon) =>
+                ingestCycle(
+                  results,
+                  horizon,
+                  weather ? (weather.isStaleCache ? 'CACHED' : 'LIVE') : 'UNAVAILABLE',
+                  undefined,
+                  weather?.fetchedAt
+                )
+              }
+              initialHazard={disasterInitialHazard}
+              highRiskOnly={disasterHighRiskOnly}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'savedLands' && (
-          <SavedLandsView
-            language={language}
-            farms={farms}
-            activeFarm={activeFarm}
-            farmerName={farmerDisplayName}
-            isDemoMode={isDemoMode}
-            currentUserId={user?.uid ?? null}
-            riskHistory={riskHistory}
-            onSelectFarm={setActiveFarmId}
-            onSaveFarm={handleSaveFarm}
-            onDeleteFarm={handleDeleteFarm}
-            onUpdateBoundary={handleUpdateBoundary}
-            pendingLiveLocation={pendingLiveLocation}
-            onConsumePendingLocation={() => setPendingLiveLocation(null)}
-            onOpenOnMap={(farmId) => {
-              setActiveFarmId(farmId);
-              setActiveTab('disaster');
-            }}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <SavedLandsView
+              language={language}
+              farms={farms}
+              activeFarm={activeFarm}
+              farmerName={farmerDisplayName}
+              isDemoMode={isDemoMode}
+              currentUserId={user?.uid ?? null}
+              riskHistory={riskHistory}
+              onSelectFarm={setActiveFarmId}
+              onSaveFarm={handleSaveFarm}
+              onDeleteFarm={handleDeleteFarm}
+              onUpdateBoundary={handleUpdateBoundary}
+              pendingLiveLocation={pendingLiveLocation}
+              onConsumePendingLocation={() => setPendingLiveLocation(null)}
+              onOpenOnMap={(farmId) => {
+                setActiveFarmId(farmId);
+                setActiveTab('disaster');
+              }}
+              onAskKrishak={(farmId) => {
+                setActiveFarmId(farmId);
+                setAssistantOpenSignal((n) => n + 1);
+              }}
+              onGenerateReport={(farmId) => {
+                setActiveFarmId(farmId);
+                setActiveTab('reports');
+              }}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'farmProfile' && (
@@ -1807,15 +2154,28 @@ export default function App() {
         )}
 
         {activeTab === 'twin' && (
-          <DigitalTwinView
-            activeFarm={activeFarm}
-            language={language}
-            weather={weather}
-            risk={riskAssessment}
-            observations={observations}
-            scenarios={scenarios}
-            onAddObservation={handleAddObservation}
-          />
+          <React.Suspense fallback={<ModuleFallback />}>
+            <DigitalTwinView
+              activeFarm={activeFarm}
+              language={language}
+              weather={weather}
+              risk={riskAssessment}
+              observations={observations}
+              scenarios={scenarios}
+              onAddObservation={handleAddObservation}
+            />
+          </React.Suspense>
+        )}
+
+        {activeTab === 'mandi' && (
+          <React.Suspense fallback={<ModuleFallback />}>
+            <MandiView
+              language={language}
+              activeFarm={activeFarm}
+              onOpenMarketMap={() => setActiveTab('disaster')}
+              onCreateAlert={handleMandiAlert}
+            />
+          </React.Suspense>
         )}
 
         {activeTab === 'reports' && (
@@ -1834,17 +2194,20 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile bottom navigation — five primary destinations */}
+      {/* Mobile bottom navigation — Phase 6: Home · My Farm · Crop Scan · Risk · More */}
       <MobileBottomNav
         activeTab={activeTab}
         onNavigate={setActiveTab}
         items={[
-          { id: 'dashboard', label: language === 'hi' ? 'होम' : 'Dashboard', icon: <Home className="w-5 h-5" /> },
-          { id: 'savedLands', label: language === 'hi' ? 'मेरी ज़मीन' : 'My Land', icon: <LandPlot className="w-5 h-5" /> },
-          { id: 'disaster', label: language === 'hi' ? 'आपदा' : 'Disaster', icon: <ShieldAlert className="w-5 h-5" /> },
-          { id: 'reports', label: language === 'hi' ? 'अलर्ट' : 'Alerts', icon: <Bell className="w-5 h-5" /> },
-          { id: 'farmProfile', label: language === 'hi' ? 'प्रोफ़ाइल' : 'Profile', icon: <UserIcon className="w-5 h-5" /> },
+          { id: 'dashboard', label: language === 'hi' ? 'होम' : 'Home', icon: <Home className="w-5 h-5" /> },
+          { id: 'savedLands', label: language === 'hi' ? 'मेरा खेत' : 'My Farm', icon: <LandPlot className="w-5 h-5" /> },
+          { id: 'cropCare', label: language === 'hi' ? 'फसल स्कैन' : 'Crop Scan', icon: <Camera className="w-5 h-5" /> },
+          { id: 'mandi', label: language === 'hi' ? 'मंडी भाव' : 'Mandi', icon: <IndianRupee className="w-5 h-5" /> },
+          { id: 'riskShield', label: language === 'hi' ? 'जोखिम' : 'Risk', icon: <ShieldCheck className="w-5 h-5" /> },
         ]}
+        onMore={() => setMoreOpen(true)}
+        moreLabel={language === 'hi' ? 'और' : 'More'}
+        moreActive={!['dashboard', 'savedLands', 'cropCare', 'mandi', 'riskShield'].includes(activeTab)}
       />
 
       {/* Organised "More" sheet for every remaining module */}
@@ -1907,6 +2270,7 @@ export default function App() {
       {/* Siri-Inspired Voice Assistant Orb */}
       <VoiceAssistantOrb
         language={language}
+        openSignal={assistantOpenSignal}
         farmContext={{
           farmName: activeFarm.farmName,
           cropType: activeFarm.cropType,
@@ -1925,10 +2289,30 @@ export default function App() {
           rainMm: weather?.daily?.[0]?.rainfallMm,
           riskIndex: riskAssessment?.riskIndex,
           riskCategory: riskAssessment?.riskCategory,
+          areaHectares: activeFarm.areaHectares,
+          boundaryCorners: activeFarm.boundaryPoints.length,
+          activeAlerts: notifications.filter((n) => !n.isRead).length,
         }}
         onExecuteAction={handleVoiceAction}
       />
       </div>
     </div>
+  );
+  }
+
+  return (
+    <>
+      {content}
+      <AnimatePresence>
+        {appExperience && !splashDone ? (
+          <AppSplash
+            language={language}
+            statusEn={splashStatusEn}
+            statusHi={splashStatusHi}
+            onRetry={handleSplashRetry}
+          />
+        ) : null}
+      </AnimatePresence>
+    </>
   );
 }

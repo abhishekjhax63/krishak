@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentParameters } from '@google/genai';
@@ -21,10 +22,27 @@ import {
 } from './src/utils/bhulekhParser.ts';
 import { convertAreaToHectares, type LandAreaUnit } from './src/utils/sowingAdvisor.ts';
 import {
+  formatPowerDate,
+  listProviders,
+  nasaPowerUrl,
+  openMeteoElevationUrl,
+  openMeteoFloodUrl,
+  openMeteoSoilUrl,
+} from './src/utils/disasterProviders.ts';
+import {
   ALL_VOICE_RESPONSE_ACTIONS,
   parseVoiceCommandDeterministic,
 } from './src/utils/voiceCommands.ts';
 import { createMonitoringService } from './src/services/monitoringJob.ts';
+import {
+  dedupeRecords,
+  detectCommodity,
+  normalizeMandiRecord,
+  MANDI_CATEGORIES,
+  MANDI_SOURCE_NAME,
+  MANDI_SOURCE_URL,
+  type MandiRecord,
+} from './src/utils/mandiAdvisor.ts';
 import { SIMULATED_DISASTER_VILLAGES } from './src/services/demoData.ts';
 import type { FarmRecord } from './src/services/demoData.ts';
 import type { LiveWeatherData } from './src/services/weatherService.ts';
@@ -184,6 +202,36 @@ type AiErrorCode =
   | 'AI_UNAVAILABLE'
   | 'AI_TTS_UNAVAILABLE';
 
+/**
+ * Minimal in-memory fixed-window rate limiter for the AI endpoints. It protects
+ * the shared Gemini quota from accidental request storms (for example a client
+ * retry loop). Single-process only, which matches this deployment model.
+ */
+const AI_RATE_WINDOW_MS = 60_000;
+const AI_RATE_MAX_REQUESTS = 30;
+const aiRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function aiRateLimiter(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const bucket = aiRateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    aiRateBuckets.set(key, { count: 1, resetAt: now + AI_RATE_WINDOW_MS });
+    return next();
+  }
+  bucket.count += 1;
+  if (bucket.count > AI_RATE_MAX_REQUESTS) {
+    const retryAfterSec = Math.ceil((bucket.resetAt - now) / 1000);
+    res.setHeader('Retry-After', String(retryAfterSec));
+    return res.status(429).json({
+      configured: true,
+      code: 'AI_RATE_LIMIT',
+      error: `Too many AI requests. Please retry in ${retryAfterSec} seconds.`,
+    });
+  }
+  return next();
+}
+
 /** Map a provider/network failure onto a specific, user-explainable error state. */
 function classifyAiError(err: unknown): { code: AiErrorCode; status: number; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
@@ -214,7 +262,7 @@ async function fetchOpenMeteoForMonitoring(
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}` +
     `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code` +
-    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,wind_speed_10m_max` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,wind_speed_10m_max,precipitation_probability_max,et0_fao_evapotranspiration` +
     `&timezone=auto&forecast_days=7`;
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
@@ -224,15 +272,21 @@ async function fetchOpenMeteoForMonitoring(
     const daily = raw.daily as Record<string, unknown[]> | undefined;
     if (!current || !daily || !Array.isArray(daily.time)) return null;
 
-    const dailyPoints: DailyForecastPoint[] = daily.time.map((dateStr, i) => ({
-      date: String(dateStr),
-      tempMaxC: Number((daily.temperature_2m_max as number[])?.[i] ?? 0),
-      tempMinC: Number((daily.temperature_2m_min as number[])?.[i] ?? 0),
-      rainfallMm: Number((daily.precipitation_sum as number[])?.[i] ?? 0),
-      humidityMaxPct: Number((daily.relative_humidity_2m_max as number[])?.[i] ?? 65),
-      windMaxKmh: Number((daily.wind_speed_10m_max as number[])?.[i] ?? 10),
-      weatherCode: Number((daily.weather_code as number[])?.[i] ?? 0),
-    }));
+    const dailyPoints: DailyForecastPoint[] = daily.time.map((dateStr, i) => {
+      const precipProb = (daily.precipitation_probability_max as number[])?.[i];
+      const et0 = (daily.et0_fao_evapotranspiration as number[])?.[i];
+      return {
+        date: String(dateStr),
+        tempMaxC: Number((daily.temperature_2m_max as number[])?.[i] ?? 0),
+        tempMinC: Number((daily.temperature_2m_min as number[])?.[i] ?? 0),
+        rainfallMm: Number((daily.precipitation_sum as number[])?.[i] ?? 0),
+        humidityMaxPct: Number((daily.relative_humidity_2m_max as number[])?.[i] ?? 65),
+        windMaxKmh: Number((daily.wind_speed_10m_max as number[])?.[i] ?? 10),
+        weatherCode: Number((daily.weather_code as number[])?.[i] ?? 0),
+        ...(Number.isFinite(precipProb) ? { precipProbabilityPct: Number(precipProb) } : {}),
+        ...(Number.isFinite(et0) ? { et0Mm: Number(Number(et0).toFixed(2)) } : {}),
+      };
+    });
 
     return {
       farmId: 'monitoring',
@@ -247,6 +301,10 @@ async function fetchOpenMeteoForMonitoring(
       windKmh: Number(current.wind_speed_10m ?? 0),
       weatherCode: Number(current.weather_code ?? 0),
       daily: dailyPoints,
+      ...(dailyPoints[0]?.precipProbabilityPct !== undefined
+        ? { precipProbabilityPct: dailyPoints[0].precipProbabilityPct }
+        : {}),
+      ...(dailyPoints[0]?.et0Mm !== undefined ? { et0Mm: dailyPoints[0].et0Mm } : {}),
     };
   } catch {
     return null;
@@ -344,9 +402,247 @@ async function generateVoiceIntentWithFallback(
   }));
 }
 
+/* ==========================================================================
+   KRISHAK MANDI INTELLIGENCE — server-side data layer
+   Proxy + cache for the official AGMARKNET daily mandi quotations published
+   on data.gov.in. The API key never leaves the server. When the key is missing
+   or the upstream feed is unreachable we return an explicit unavailable/cached
+   state — we never fabricate a price.
+   ========================================================================== */
+
+const DATA_GOV_RESOURCE_ID = '9ef84268-d588-465a-a308-a864a43d0070';
+const DATA_GOV_BASE = `https://api.data.gov.in/resource/${DATA_GOV_RESOURCE_ID}`;
+const MANDI_CACHE_TTL_MS = 30 * 60 * 1000;
+const MANDI_MAX_LIMIT = 500;
+const MANDI_HISTORY_FILE = path.resolve(process.cwd(), '.krishak-mandi-history.json');
+
+function getDataGovKey(): string | null {
+  const raw = process.env.DATA_GOV_API_KEY || process.env.DATA_GOV_IN_API_KEY;
+  const key = typeof raw === 'string' ? raw.trim() : '';
+  if (!key || key.length < 8 || key === 'MY_DATA_GOV_API_KEY') return null;
+  return key;
+}
+
+interface MandiQuery {
+  state?: string;
+  district?: string;
+  commodity?: string;
+  market?: string;
+}
+
+interface MandiCacheEntry {
+  records: MandiRecord[];
+  total: number;
+  fetchedAt: number;
+}
+
+const mandiCache = new Map<string, MandiCacheEntry>();
+let mandiLastSuccessAt: string | null = null;
+let mandiLastError: string | null = null;
+
+function mandiCacheKey(q: MandiQuery, offset: number, limit: number): string {
+  return [q.state ?? '', q.district ?? '', q.commodity ?? '', q.market ?? '', offset, limit]
+    .join('|')
+    .toLowerCase();
+}
+
+async function fetchMandiUpstream(
+  query: MandiQuery,
+  offset: number,
+  limit: number
+): Promise<{ records: MandiRecord[]; total: number }> {
+  const key = getDataGovKey();
+  if (!key) {
+    const err = new Error('DATA_GOV_API_KEY is not configured on the server.');
+    (err as Error & { code?: string }).code = 'MISSING_API_KEY';
+    throw err;
+  }
+
+  const qs = new URLSearchParams();
+  qs.set('api-key', key);
+  qs.set('format', 'json');
+  qs.set('limit', String(limit));
+  qs.set('offset', String(offset));
+  if (query.state) qs.set('filters[state.keyword]', query.state);
+  if (query.district) qs.set('filters[district.keyword]', query.district);
+  if (query.commodity) qs.set('filters[commodity.keyword]', query.commodity);
+  if (query.market) qs.set('filters[market.keyword]', query.market);
+
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`${DATA_GOV_BASE}?${qs.toString()}`, {
+        signal: AbortSignal.timeout(12000),
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`data.gov.in returned HTTP ${response.status}`);
+      const payload = (await response.json()) as {
+        records?: Record<string, unknown>[];
+        total?: number | string;
+        error?: string;
+      };
+      if (payload.error) throw new Error(payload.error);
+      const raw = Array.isArray(payload.records) ? payload.records : [];
+      const records = dedupeRecords(
+        raw.map((r) => normalizeMandiRecord(r)).filter((r): r is MandiRecord => r !== null)
+      );
+      return { records, total: Number(payload.total) || records.length };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error('data.gov.in request failed.');
+}
+
+/** Fetch with cache, retry and an honest LIVE / CACHE / UNAVAILABLE verdict. */
+async function mandiGetPrices(
+  q: MandiQuery,
+  offset: number,
+  limit: number
+): Promise<{
+  status: 'LIVE' | 'CACHE' | 'UNAVAILABLE';
+  records: MandiRecord[];
+  total: number;
+  fetchedAt: string | null;
+  message?: string;
+  code?: 'MISSING_API_KEY' | 'UPSTREAM_UNAVAILABLE';
+}> {
+  const cacheKey = mandiCacheKey(q, offset, limit);
+  const cached = mandiCache.get(cacheKey);
+
+  if (cached && Date.now() - cached.fetchedAt < MANDI_CACHE_TTL_MS) {
+    return {
+      status: 'LIVE',
+      records: cached.records,
+      total: cached.total,
+      fetchedAt: new Date(cached.fetchedAt).toISOString(),
+    };
+  }
+
+  try {
+    const { records, total } = await fetchMandiUpstream(q, offset, limit);
+    const fetchedAt = Date.now();
+    mandiCache.set(cacheKey, { records, total, fetchedAt });
+    mandiLastSuccessAt = new Date(fetchedAt).toISOString();
+    mandiLastError = null;
+    recordMandiHistory(records);
+    return { status: 'LIVE', records, total, fetchedAt: new Date(fetchedAt).toISOString() };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    mandiLastError = message;
+    if (cached) {
+      return {
+        status: 'CACHE',
+        records: cached.records,
+        total: cached.total,
+        fetchedAt: new Date(cached.fetchedAt).toISOString(),
+        message,
+      };
+    }
+    const code =
+      (err as { code?: string }).code === 'MISSING_API_KEY' ? 'MISSING_API_KEY' : 'UPSTREAM_UNAVAILABLE';
+    return { status: 'UNAVAILABLE', records: [], total: 0, fetchedAt: null, message, code };
+  }
+}
+
+/* ------------------------------------------------ rolling history snapshots */
+interface MandiHistoryEntry {
+  commodity: string;
+  variety: string;
+  market: string;
+  state: string;
+  district: string;
+  points: Record<string, number>; // arrivalDate -> modal price (₹/quintal)
+}
+
+type MandiHistoryStore = Record<string, MandiHistoryEntry>;
+
+let mandiHistory: MandiHistoryStore | null = null;
+let mandiHistorySaveTimer: NodeJS.Timeout | null = null;
+
+function loadMandiHistory(): MandiHistoryStore {
+  if (mandiHistory) return mandiHistory;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(MANDI_HISTORY_FILE, 'utf8')) as MandiHistoryStore;
+    mandiHistory = parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    mandiHistory = {};
+  }
+  return mandiHistory;
+}
+
+function scheduleMandiHistorySave(): void {
+  if (mandiHistorySaveTimer) return;
+  mandiHistorySaveTimer = setTimeout(() => {
+    mandiHistorySaveTimer = null;
+    try {
+      fs.writeFileSync(MANDI_HISTORY_FILE, JSON.stringify(mandiHistory ?? {}));
+    } catch {
+      // Non-fatal: history simply won't persist this cycle.
+    }
+  }, 2000);
+}
+
+/** Accumulate verified daily quotations so trends build up over time. */
+function recordMandiHistory(records: MandiRecord[]): void {
+  const store = loadMandiHistory();
+  let changed = false;
+  for (const r of records) {
+    if (!r.arrivalDate) continue;
+    const key = `${r.commodity}|${r.variety}|${r.market}`.toLowerCase();
+    const entry =
+      store[key] ??
+      ({
+        commodity: r.commodity,
+        variety: r.variety,
+        market: r.market,
+        state: r.state,
+        district: r.district,
+        points: {},
+      } satisfies MandiHistoryEntry);
+    if (entry.points[r.arrivalDate] !== r.modalPrice) {
+      entry.points[r.arrivalDate] = r.modalPrice;
+      store[key] = entry;
+      changed = true;
+    }
+  }
+  if (changed) scheduleMandiHistorySave();
+}
+
+function mandiHistorySeries(
+  commodity: string,
+  market: string | undefined,
+  days: number
+): Array<{ date: string; modalPrice: number; market: string }> {
+  const store = loadMandiHistory();
+  const cutoff = Date.now() - days * 86_400_000;
+  const out: Array<{ date: string; modalPrice: number; market: string }> = [];
+  for (const entry of Object.values(store)) {
+    if (commodity && entry.commodity.toLowerCase() !== commodity.toLowerCase()) continue;
+    if (market && entry.market.toLowerCase() !== market.toLowerCase()) continue;
+    for (const [date, price] of Object.entries(entry.points)) {
+      const t = Date.parse(date);
+      if (!Number.isNaN(t) && t < cutoff) continue;
+      out.push({ date, modalPrice: price, market: entry.market });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function mandiHistoryPointCount(): number {
+  return Object.values(loadMandiHistory()).reduce((n, e) => n + Object.keys(e.points).length, 0);
+}
+
+function mandiStr(value: unknown): string | undefined {
+  const s = typeof value === 'string' ? value.trim() : '';
+  return s || undefined;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '8mb' }));
+  // Protect the shared AI quota from request storms.
+  app.use('/api/ai', aiRateLimiter);
 
   // Health & capability status (never exposes secrets)
   app.get('/api/health', async (_req, res) => {
@@ -374,7 +670,7 @@ async function startServer() {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}` +
       `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,wind_speed_10m_max` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_max,wind_speed_10m_max,precipitation_probability_max,et0_fao_evapotranspiration` +
       `&timezone=auto&forecast_days=7`;
 
     try {
@@ -391,6 +687,201 @@ async function startServer() {
     } catch (err) {
       return res.status(503).json({
         error: err instanceof Error ? err.message : 'Unable to reach Open-Meteo API.',
+      });
+    }
+  });
+
+  // ---- Phase 14: real disaster data provider adapters -----------------
+  // Provider registry (documents what is actually reachable; never fabricates).
+  app.get('/api/disaster/providers', (_req, res) => {
+    res.json({ providers: listProviders(false) });
+  });
+
+  // GloFAS river discharge forecast (Open-Meteo Flood API).
+  app.get('/api/flood/river-discharge', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+    }
+    const forecastDays = Number(req.query.forecastDays) || 30;
+    const pastDays = Number(req.query.pastDays) || 7;
+    try {
+      const response = await fetch(openMeteoFloodUrl(lat, lng, { forecastDays, pastDays }), {
+        signal: AbortSignal.timeout(9000),
+      });
+      if (!response.ok) {
+        return res.status(502).json({ error: `Open-Meteo Flood API returned HTTP ${response.status}` });
+      }
+      const data = (await response.json()) as {
+        daily?: {
+          time?: string[];
+          river_discharge?: (number | null)[];
+          river_discharge_mean?: (number | null)[];
+          river_discharge_median?: (number | null)[];
+          river_discharge_max?: (number | null)[];
+          river_discharge_min?: (number | null)[];
+        };
+      };
+      const time = data.daily?.time ?? [];
+      const discharge = data.daily?.river_discharge ?? [];
+      const points = time.map((t, i) => ({ date: t, dischargeM3s: discharge[i] ?? null })).filter((p) => p.dischargeM3s !== null);
+      if (points.length === 0) {
+        return res.status(404).json({
+          error: 'No river discharge cell is available for this coordinate (no modelled river nearby).',
+          providerId: 'OPEN_METEO_FLOOD',
+        });
+      }
+      return res.json({
+        provider: 'Open-Meteo Flood API',
+        dataset: 'GloFAS v4',
+        fetchedAt: new Date().toISOString(),
+        resolution: '~5 km hydrological grid',
+        license: 'CC-BY-4.0',
+        units: 'm³/s',
+        points,
+        meanDailyM3s: data.daily?.river_discharge_mean ?? [],
+      });
+    } catch (err) {
+      return res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to reach the Open-Meteo Flood API.',
+        providerId: 'OPEN_METEO_FLOOD',
+      });
+    }
+  });
+
+  // Copernicus DEM elevation (Open-Meteo Elevation API).
+  app.get('/api/elevation', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+    }
+    try {
+      const response = await fetch(openMeteoElevationUrl(lat, lng), { signal: AbortSignal.timeout(7000) });
+      if (!response.ok) {
+        return res.status(502).json({ error: `Open-Meteo Elevation API returned HTTP ${response.status}` });
+      }
+      const data = (await response.json()) as { elevation?: number[] };
+      const elevationM = Array.isArray(data.elevation) ? data.elevation[0] : null;
+      if (typeof elevationM !== 'number') {
+        return res.status(404).json({ error: 'No elevation sample returned for this coordinate.', providerId: 'OPEN_METEO_ELEVATION' });
+      }
+      return res.json({
+        provider: 'Open-Meteo Elevation API',
+        dataset: 'Copernicus DEM GLO-90',
+        fetchedAt: new Date().toISOString(),
+        resolution: '90 m DEM',
+        license: 'CC-BY-4.0',
+        units: 'm',
+        elevationM,
+      });
+    } catch (err) {
+      return res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to reach the Open-Meteo Elevation API.',
+        providerId: 'OPEN_METEO_ELEVATION',
+      });
+    }
+  });
+
+  // Soil moisture / ET0 (Open-Meteo land-surface variables).
+  app.get('/api/soil/moisture', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+    }
+    const forecastDays = Number(req.query.forecastDays) || 3;
+    try {
+      const response = await fetch(openMeteoSoilUrl(lat, lng, forecastDays), { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) {
+        return res.status(502).json({ error: `Open-Meteo soil request returned HTTP ${response.status}` });
+      }
+      const data = (await response.json()) as {
+        hourly?: {
+          time?: string[];
+          soil_moisture_0_to_7cm?: (number | null)[];
+          soil_moisture_7_to_28cm?: (number | null)[];
+          soil_temperature_0cm?: (number | null)[];
+          et0_fao_evapotranspiration?: (number | null)[];
+        };
+      };
+      const h = data.hourly ?? {};
+      const time = h.time ?? [];
+      const series = time.map((t, i) => ({
+        time: t,
+        soilMoisture0to7: h.soil_moisture_0_to_7cm?.[i] ?? null,
+        soilMoisture7to28: h.soil_moisture_7_to_28cm?.[i] ?? null,
+        soilTempC: h.soil_temperature_0cm?.[i] ?? null,
+        et0Mm: h.et0_fao_evapotranspiration?.[i] ?? null,
+      }));
+      if (series.length === 0) {
+        return res.status(404).json({ error: 'No soil moisture series returned for this coordinate.', providerId: 'OPEN_METEO_SOIL' });
+      }
+      return res.json({
+        provider: 'Open-Meteo Soil Variables',
+        fetchedAt: new Date().toISOString(),
+        resolution: '~11 km modelled grid cell',
+        license: 'CC-BY-4.0',
+        units: { soilMoisture: 'm³/m³', soilTempC: '°C', et0Mm: 'mm' },
+        series,
+      });
+    } catch (err) {
+      return res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to reach Open-Meteo soil variables.',
+        providerId: 'OPEN_METEO_SOIL',
+      });
+    }
+  });
+
+  // NASA POWER daily precipitation + soil wetness (independent cross-check).
+  app.get('/api/nasa-power', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+    }
+    const days = Math.min(Math.max(Number(req.query.days) || 10, 1), 30);
+    const end = new Date();
+    const start = new Date(end.getTime() - (days - 1) * 86400000);
+    // NASA POWER lags ~2 days; end at yesterday.
+    end.setUTCDate(end.getUTCDate() - 2);
+    start.setUTCDate(start.getUTCDate() - 2);
+    try {
+      const response = await fetch(nasaPowerUrl(lat, lng, formatPowerDate(start), formatPowerDate(end)), {
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) {
+        return res.status(502).json({ error: `NASA POWER returned HTTP ${response.status}` });
+      }
+      const data = (await response.json()) as {
+        properties?: { parameter?: Record<string, Record<string, number>> };
+      };
+      const params = data.properties?.parameter ?? {};
+      const precip = params.PRECTOTCORR ?? {};
+      const dates = Object.keys(precip).sort();
+      const series = dates.map((d) => ({
+        date: d,
+        precipitationMm: precip[d] ?? null,
+        soilWetnessTopPct: params.GWETTOP?.[d] ?? null,
+        tempC: params.T2M?.[d] ?? null,
+      }));
+      if (series.length === 0) {
+        return res.status(404).json({ error: 'No NASA POWER daily samples returned.', providerId: 'NASA_POWER' });
+      }
+      return res.json({
+        provider: 'NASA POWER',
+        dataset: 'MERRA-2 / satellite-derived daily meteorology',
+        fetchedAt: new Date().toISOString(),
+        resolution: '0.5° × 0.625° reanalysis',
+        license: 'Public domain (NASA)',
+        units: { precipitationMm: 'mm/day', soilWetnessTopPct: '%', tempC: '°C' },
+        series,
+      });
+    } catch (err) {
+      return res.status(503).json({
+        error: err instanceof Error ? err.message : 'Unable to reach NASA POWER.',
+        providerId: 'NASA_POWER',
       });
     }
   });
@@ -844,6 +1335,143 @@ async function startServer() {
     }
   });
 
+  // Gemini AI Daily Farm Action Plan (spec §9 — highest priority surface).
+  // Grounded strictly in the supplied field context; the client validates the
+  // response and keeps its deterministic plan when this call fails.
+  app.post('/api/ai/daily-plan', async (req, res) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        configured: false,
+        code: 'AI_KEY_MISSING',
+        error: 'GEMINI_API_KEY is not configured. The deterministic rule-based plan is shown instead.',
+      });
+    }
+
+    const {
+      farmName,
+      village,
+      district,
+      cropType,
+      cropStage,
+      sowingDate,
+      areaHectares,
+      soilType,
+      drainageCondition,
+      irrigationMethod,
+      weather,
+      risk,
+      irrigation,
+      language,
+    } = req.body ?? {};
+
+    if (!cropType || typeof cropType !== 'string') {
+      return res.status(400).json({ error: 'A crop type is required to build a daily action plan.' });
+    }
+
+    const safeLang = language === 'hi' ? 'simple, practical Hindi (Devanagari script)' : 'clear, practical English';
+    const context = {
+      parcel: {
+        farmName: String(farmName || 'Plot').slice(0, 80),
+        village: String(village || '').slice(0, 60),
+        district: String(district || '').slice(0, 60),
+        cropType: String(cropType).slice(0, 60),
+        cropStage: String(cropStage || '').slice(0, 60),
+        sowingDate: String(sowingDate || '').slice(0, 30),
+        areaHectares: Number(areaHectares) || null,
+        soilType: String(soilType || '').slice(0, 50),
+        drainageCondition: String(drainageCondition || '').slice(0, 20),
+        irrigationMethod: String(irrigationMethod || '').slice(0, 50),
+      },
+      weather: weather && typeof weather === 'object' ? weather : null,
+      deterministicRisk: risk && typeof risk === 'object' ? risk : null,
+      irrigationWaterBalance: irrigation && typeof irrigation === 'object' ? irrigation : null,
+    };
+
+    const prompt =
+      `Produce today's farm action plan in ${safeLang} for this Indian farmer's parcel.\n` +
+      `Use ONLY the supplied context. Never invent weather values, soil test numbers, mandi prices, pesticide dosages, or calibrated probability percentages. ` +
+      `If an input is missing, say so in missingInfo instead of guessing.\n` +
+      `Give at most 3 actions, ordered most urgent first. Each action must reference at least one number that appears in the context.\n` +
+      `Context JSON:\n${JSON.stringify(context).slice(0, 6000)}`;
+
+    const actionSchema = {
+      type: Type.OBJECT,
+      properties: {
+        id: { type: Type.STRING, description: 'short stable slug for this action' },
+        titleEn: { type: Type.STRING },
+        titleHi: { type: Type.STRING },
+        priority: { type: Type.STRING, description: 'HIGH, MEDIUM or LOW' },
+        windowEn: { type: Type.STRING, description: 'when to do it, e.g. "Today, early morning"' },
+        windowHi: { type: Type.STRING },
+        explanationEn: { type: Type.STRING },
+        explanationHi: { type: Type.STRING },
+        relevantData: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+          description: 'the exact figures from context that justify this action',
+        },
+        nextStepEn: { type: Type.STRING },
+        nextStepHi: { type: Type.STRING },
+        sourceRefs: { type: Type.ARRAY, items: { type: Type.STRING } },
+        missingInfo: { type: Type.ARRAY, items: { type: Type.STRING } },
+        confidenceEn: { type: Type.STRING, description: 'honest description of confidence, no fake percentages' },
+        confidenceHi: { type: Type.STRING },
+      },
+      required: [
+        'titleEn',
+        'titleHi',
+        'priority',
+        'explanationEn',
+        'explanationHi',
+        'nextStepEn',
+        'nextStepHi',
+      ],
+    };
+
+    const schema = {
+      type: Type.OBJECT,
+      properties: {
+        actions: { type: Type.ARRAY, items: actionSchema },
+        dataSources: { type: Type.ARRAY, items: { type: Type.STRING } },
+        missingInfo: { type: Type.ARRAY, items: { type: Type.STRING } },
+        disclaimerEn: { type: Type.STRING },
+        disclaimerHi: { type: Type.STRING },
+      },
+      required: ['actions'],
+    };
+
+    try {
+      const { text, modelUsed } = await generateContentResilient(ai, (model) => ({
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'You are KRISHAK (कृषक), a practical agronomy advisor for Indian farmers. Recommend only low-risk, verifiable field actions grounded in the provided context. Never promise guaranteed yields or profits and never present a visual or modeled estimate as a measured fact.',
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          ...(supportsThinking(model)
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+        },
+      }));
+
+      const parsed = JSON.parse(text || '{}');
+      return res.json({
+        configured: true,
+        source: 'gemini',
+        modelUsed,
+        plan: parsed,
+      });
+    } catch (err) {
+      const classified = classifyAiError(err);
+      return res.status(classified.status).json({
+        configured: true,
+        code: classified.code,
+        error: classified.message,
+      });
+    }
+  });
+
   // Gemini Crop Care AI Image Interpretation
   app.post('/api/ai/crop-care', async (req, res) => {
     const ai = getGeminiClient();
@@ -1097,7 +1725,7 @@ async function startServer() {
       : '';
 
     const contextSummary = farmContext
-      ? `Active Farm: ${String(farmContext.farmName || '')}, Khata/Khesra: ${String(farmContext.khataNumber || 'N/A')}/${String(farmContext.khesraNumber || 'N/A')}, Soil: ${String(farmContext.soilType || 'Alluvial Loam')}, Crop: ${String(farmContext.cropType || '')} (${String(farmContext.cropStage || '')}), Top Recommended Crop to Sow: ${String(farmContext.topRecommendedCrop || 'N/A')}, Location: ${String(farmContext.village || '')}, ${String(farmContext.district || '')}, Drainage: ${String(farmContext.drainageCondition || '')}, Irrigation: ${String(farmContext.irrigationMethod || '')}, Live Weather: ${farmContext.tempC ?? 'N/A'}°C (${String(farmContext.weatherLabel || '')}), Humidity: ${farmContext.humidityPct ?? 'N/A'}%, Rain: ${farmContext.rainMm ?? 0} mm, Deterministic Risk Index: ${farmContext.riskIndex ?? 'N/A'}/100 (${String(farmContext.riskCategory || 'N/A')}).`
+      ? `Active Farm: ${String(farmContext.farmName || '')}, Khata/Khesra: ${String(farmContext.khataNumber || 'N/A')}/${String(farmContext.khesraNumber || 'N/A')}, Soil: ${String(farmContext.soilType || 'Alluvial Loam')}, Crop: ${String(farmContext.cropType || '')} (${String(farmContext.cropStage || '')}), Top Recommended Crop to Sow: ${String(farmContext.topRecommendedCrop || 'N/A')}, Location: ${String(farmContext.village || '')}, ${String(farmContext.district || '')}, Drainage: ${String(farmContext.drainageCondition || '')}, Irrigation: ${String(farmContext.irrigationMethod || '')}, Land Area: ${farmContext.areaHectares ?? 'N/A'} ha (${farmContext.boundaryCorners ?? 0} boundary corners), Live Weather: ${farmContext.tempC ?? 'N/A'}°C (${String(farmContext.weatherLabel || '')}), Humidity: ${farmContext.humidityPct ?? 'N/A'}%, Rain: ${farmContext.rainMm ?? 0} mm, Deterministic Risk Index: ${farmContext.riskIndex ?? 'N/A'}/100 (${String(farmContext.riskCategory || 'N/A')}), Unread monitoring alerts: ${farmContext.activeAlerts ?? 0}.`
       : 'No farm telemetry attached.';
 
     const intentPrompt =
@@ -1338,6 +1966,159 @@ async function startServer() {
       targets: monitoring.listTargets(),
       status: monitoring.getStatus(userId),
     });
+  });
+
+  /* ======================================================================
+     KRISHAK MANDI INTELLIGENCE (AGMARKNET via data.gov.in)
+     ====================================================================== */
+
+  app.get('/api/mandi/status', (_req, res) => {
+    res.json({
+      ok: true,
+      keyConfigured: Boolean(getDataGovKey()),
+      lastSuccessAt: mandiLastSuccessAt,
+      lastError: mandiLastError,
+      historyPoints: mandiHistoryPointCount(),
+      categories: MANDI_CATEGORIES,
+      source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+    });
+  });
+
+  app.get('/api/mandi/prices', async (req, res) => {
+    const query: MandiQuery = {
+      state: mandiStr(req.query.state),
+      district: mandiStr(req.query.district),
+      commodity: mandiStr(req.query.commodity),
+      market: mandiStr(req.query.market),
+    };
+    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const limit = Math.min(MANDI_MAX_LIMIT, Math.max(1, Number(req.query.limit) || 100));
+    const result = await mandiGetPrices(query, offset, limit);
+    res.json({
+      ok: result.status !== 'UNAVAILABLE',
+      status: result.status,
+      code: result.code ?? null,
+      message: result.message ?? null,
+      keyConfigured: Boolean(getDataGovKey()),
+      records: result.records,
+      total: result.total,
+      offset,
+      limit,
+      fetchedAt: result.fetchedAt,
+      source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+    });
+  });
+
+  app.get('/api/mandi/history', (req, res) => {
+    const commodity = mandiStr(req.query.commodity);
+    if (!commodity) return res.status(400).json({ error: 'commodity query parameter is required.' });
+    const market = mandiStr(req.query.market);
+    const days = Math.min(365, Math.max(7, Number(req.query.days) || 90));
+    const series = mandiHistorySeries(commodity, market, days);
+    return res.json({
+      ok: true,
+      commodity,
+      market: market ?? null,
+      days,
+      series,
+      source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+    });
+  });
+
+  // Grounded AI market advisor — retrieves real records before answering.
+  app.post('/api/ai/market-advisor', async (req, res) => {
+    const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+    const language = req.body?.language === 'hi' ? 'hi' : 'en';
+    const context = (req.body?.context ?? {}) as MandiQuery;
+    if (!question) return res.status(400).json({ error: 'question is required.' });
+
+    const commodity = context.commodity || detectCommodity(question) || undefined;
+    const result = await mandiGetPrices(
+      { state: context.state, district: context.district, commodity, market: context.market },
+      0,
+      30
+    );
+    const records = result.records;
+    const ai = getGeminiClient();
+
+    if (!ai) {
+      return res.json({
+        ok: false,
+        grounded: false,
+        code: 'AI_UNAVAILABLE',
+        answer:
+          language === 'hi'
+            ? 'KRISHAK AI इस समय उपलब्ध नहीं है। कृपया मंडी सूची में नवीनतम दर देखें।'
+            : 'KRISHAK AI is unavailable right now. Please check the latest rates in the Mandi list.',
+        records: records.slice(0, 10),
+        status: result.status,
+        source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+      });
+    }
+
+    if (result.status === 'UNAVAILABLE') {
+      const missingKey = result.code === 'MISSING_API_KEY';
+      return res.json({
+        ok: false,
+        grounded: false,
+        code: result.code ?? 'UNAVAILABLE',
+        answer:
+          language === 'hi'
+            ? missingKey
+              ? 'सरकारी मंडी डेटा स्रोत की कुंजी कॉन्फ़िगर नहीं है, इसलिए मैं भाव की पुष्टि नहीं कर सकता। कोई कृत्रिम भाव नहीं दिखाया जाएगा।'
+              : 'मंडी डेटा स्रोत अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।'
+            : missingKey
+              ? 'The official mandi data source key is not configured, so I cannot confirm any price. No artificial price will be shown.'
+              : 'The mandi data source is currently unreachable. Please try again later.',
+        records: [],
+        status: result.status,
+        source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+      });
+    }
+
+    const table = records
+      .slice(0, 20)
+      .map(
+        (r) =>
+          `- ${r.commodity} (${r.variety || '—'}, grade ${r.grade || '—'}) at ${r.market}, ${r.district}, ${r.state}: modal ₹${r.modalPrice}/quintal (min ₹${r.minPrice}, max ₹${r.maxPrice}), reported ${r.arrivalDate}`
+      )
+      .join('\n');
+
+    const systemInstruction = [
+      'You are KRISHAK (कृषक), a practical mandi price advisor for Indian farmers.',
+      'Answer ONLY from the verified AGMARKNET records supplied below.',
+      'Never invent, estimate or extrapolate a price that is not present in the records.',
+      'Every factual price you state must include the market, the reporting date and the unit (₹ per quintal).',
+      'Mention that these are wholesale mandi prices, not retail consumer prices.',
+      'If the records do not cover the question, say clearly that no verified record is available.',
+      `Data source: ${MANDI_SOURCE_NAME}.`,
+      language === 'hi' ? 'उत्तर हिंदी में दें।' : 'Answer in English.',
+    ].join(' ');
+
+    try {
+      const { text, modelUsed } = await generateContentResilient(ai, (model) => ({
+        contents: `Farmer question: ${question}\n\nVerified mandi records (source: ${MANDI_SOURCE_NAME}):\n${table}`,
+        config: {
+          systemInstruction,
+          ...(supportsThinking(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+        },
+      }));
+      return res.json({
+        ok: true,
+        grounded: true,
+        answer: text,
+        modelUsed,
+        records: records.slice(0, 20),
+        status: result.status,
+        fetchedAt: result.fetchedAt,
+        source: { name: MANDI_SOURCE_NAME, url: MANDI_SOURCE_URL },
+      });
+    } catch (err) {
+      return res.status(502).json({
+        error: err instanceof Error ? err.message : 'Market advisor generation failed.',
+        records: records.slice(0, 20),
+      });
+    }
   });
 
   // Frontend serving (Vite dev middleware or built dist/)

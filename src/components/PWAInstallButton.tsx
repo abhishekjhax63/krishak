@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
+import { isNativeRuntime, isStandaloneRuntime } from '../utils/appRuntime';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -32,10 +33,13 @@ export const PWAInstallButton: React.FC<{ language: 'en' | 'hi' }> = ({ language
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsInstalled(isStandalone);
+    // Hide the install option when already installed, running standalone
+    // (installed PWA) or inside a native Capacitor shell (Phase 18).
+    setIsInstalled(isNativeRuntime() || isStandaloneRuntime());
+
+    if (isNativeRuntime()) {
+      return;
+    }
 
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
