@@ -456,7 +456,8 @@ export async function markNotificationRead(userId: string, id: string, isRead: b
 }
 
 export async function markAllNotificationsRead(userId: string, items: KrishakNotification[]): Promise<void> {
-  const unread = items.filter((n) => !n.isRead);
+  if (!userId) return;
+  const unread = items.filter((n) => !n.isRead && n.userId === userId);
   if (unread.length === 0) return;
   const batch = writeBatch(db);
   unread.forEach((n) => {

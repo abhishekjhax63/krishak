@@ -41,12 +41,13 @@ KRISHAK ships an additional **Supabase (Postgres)** data layer alongside Cloud F
 ## Implemented Architecture & Limitations
 
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Framer Motion (`motion`), Recharts, Leaflet, `i18next`, `jsPDF`, `idb`, `vite-plugin-pwa`.
-- **Backend (`server.ts`)**: Express + Vite middleware serving port `3000`.
+- **Backend (`server.ts`)**: Shared Express app with Vite middleware in local development (default port `3000`). Vercel serves the same app through `api/index.ts`; `scripts/build-server.mjs` bundles its relative imports for the Node serverless runtime.
   - `/api/health`: Reports whether `GEMINI_API_KEY` is configured.
-  - `/api/weather`: Proxies Open-Meteo 7-day forecasts for real coordinates (never fabricates weather).
+  - `/api/weather`: Proxies Open-Meteo current conditions, 24-hour and 7-day forecasts for supplied coordinates. Weather uses the provider's local timezone and never fills missing measurements with invented values.
   - `/api/ai/crop-care`: Server-side `@google/genai` visual leaf/field interpretation with explicit non-diagnostic uncertainty disclosures.
   - `/api/ai/risk-explain`: Explains pre-computed deterministic risk scores in simple Hindi or English without altering numeric outputs.
   - `/api/ai/voice-intent`: Maps Hindi/English voice or text commands strictly onto an allowlisted set of application actions (including opening the Mandi Rates module).
+  - `/api/ai/voice-transcribe` and `/api/ai/voice-speak`: Optional server-side speech services; the browser speech APIs remain available as fallbacks where supported.
   - `/api/optimize-resources`: Deterministic Marginal-Benefit Knapsack Solver enforcing inventory and budget constraints.
   - `/api/mandi/status`: Reports whether `DATA_GOV_API_KEY` is configured plus the last successful sync and history depth.
   - `/api/mandi/prices`: Server-side AGMARKNET proxy with state/district/commodity/market/date filters, pagination, 30-min cache, retries and normalisation (never returns a fabricated price).
@@ -54,33 +55,28 @@ KRISHAK ships an additional **Supabase (Postgres)** data layer alongside Cloud F
   - `/api/ai/market-advisor`: Grounded Gemini market Q&A — retrieves real records first and answers only from them.
 - **Database & Auth**: Firebase Auth + Cloud Firestore (`firebase-blueprint.json`, `firestore.rules`). A **Supabase (Postgres)** data layer is also integrated server-side (`supabase/schema.sql`, `/api/db/*`) — see above.
 - **Known Limitations**:
-  - `GEMINI_API_KEY` must be configured in **Settings > Secrets** for Gemini AI endpoints; otherwise, AI screens clearly report their unconfigured state and voice commands use the deterministic local parser.
+  - `GEMINI_API_KEY` must be configured in the server environment (for Vercel, Project Settings → Environment Variables) for Gemini AI endpoints; otherwise, AI screens clearly report their unconfigured state and voice commands use the deterministic local parser.
   - `DATA_GOV_API_KEY` (free key from `https://data.gov.in/`) must be configured for the Mandi Intelligence module. Without it — or when the upstream API is unreachable — the module shows an explicit unavailable state and **no prices at all**, rather than fabricated data.
   - Copernicus Sentinel-2 API credentials are not configured, so the Digital Twin explicitly marks NDVI as `UNCONFIGURED` and never invents synthetic vegetation indices.
   - District Disaster Command Center uses clearly labeled simulated Bihar (Patna) village exposure scenarios for planning demonstrations.
+  - Location and microphone access require HTTPS (or localhost) and explicit user permission. GPS identifies the device location; field boundaries must be confirmed by the farmer.
 
 ## Running & Testing
 
 ```bash
 npm install
 npm run lint
-npx --yes tsx --test src/utils/krishak.test.ts src/utils/mandiAdvisor.test.ts firestore.rules.test.ts
+npx --yes tsx --test src/utils/krishak.test.ts src/utils/mandiAdvisor.test.ts src/services/weatherService.test.ts firestore.rules.test.ts
 npm run build
 npm run dev
 ```
 
-## Verification status (last audited 2026-12-05)
+## Verification (local)
 
-- `npm run lint` (`tsc --noEmit`) → **clean**.
-- `npx tsx --test …` → **23 / 23 passing** (geo area, risk, financial, resource optimiser, bilingual voice parsing, sowing advisor, mandi maths/honesty, Firestore rules).
-- `npm run build` → **success** (Vite 8, PWA service worker precached).
-- Live API checks against the running server:
-  - `/api/health` → `geminiConfigured: true`.
-  - `/api/weather` → real Open-Meteo payload (no fabricated fallback).
-  - `/api/ai/voice-intent` → grounded Gemini reply in Hindi + English; weather and mandi questions **route** to the relevant screen instead of inventing a temperature or a price.
-  - `/api/mandi/status` and `/api/mandi/prices` → honest `MISSING_API_KEY` state (no prices shown) because `DATA_GOV_API_KEY` is not configured in this environment.
-- Farm-context propagation re-checked across every module: switching the active saved field now re-syncs the crop-stage field, the crop-scan crop, the financial scenario inputs and the mandi state filter (no stale values from the previous field).
-- **Supabase integration verified end-to-end**: `supabase/schema.sql` applied to the project (23 tables, RLS enabled, grants applied). `GET /api/supabase/status` → `ok: true`; a farm (+ boundary), risk-history entry, notification and mandi alert were written, read back and deleted through `/api/db/*` — round-trips are faithful (no fabricated data). The test rows were removed afterwards.
+- `npm run lint` → **clean TypeScript check** (`tsc --noEmit`; this script does not run ESLint).
+- `npx --yes tsx --test src/utils/krishak.test.ts src/utils/mandiAdvisor.test.ts src/services/weatherService.test.ts firestore.rules.test.ts` → **26 / 26 passing** (geospatial calculations, weather payload validation, risk, financial, resource optimizer, bilingual voice parsing, mandi integrity and Firestore rules).
+- `npm run build` → **success** (Vite production bundle, PWA service worker and Vercel server bundle).
+- The production build may report a large main JavaScript chunk; the Leaflet and chart libraries are split into separate chunks. Production integrations still depend on the environment variables configured in the hosting project.
 
 ## Hackathon Demo Flow
 

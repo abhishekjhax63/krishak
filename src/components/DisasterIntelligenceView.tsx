@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { useTranslation } from 'react-i18next';
 import {
   Area,
   AreaChart,
@@ -172,7 +171,6 @@ export const DisasterIntelligenceView: React.FC<DisasterIntelligenceViewProps> =
   initialHazard,
   highRiskOnly = false,
 }) => {
-  const { t } = useTranslation();
   const isHi = language === 'hi';
 
   const mapRef = useRef<HTMLDivElement | null>(null);

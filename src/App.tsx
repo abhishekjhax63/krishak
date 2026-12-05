@@ -18,7 +18,6 @@ import {
   Calculator,
   Camera,
   Contrast,
-  FileText,
   Globe,
   Home,
   IndianRupee,
@@ -29,7 +28,6 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
-  X,
 } from 'lucide-react';
 import './i18n/i18n';
 import { auth, db, handleFirestoreError, OperationType } from './services/firebase';
@@ -79,11 +77,9 @@ import {
 import type { DailyAction, DailyActionPlan } from './utils/dailyActionPlan';
 import { generatePlotLinkedAlerts, formatKhataKhesraTagHi, formatKhataKhesraTag } from './utils/plotAlerts';
 import {
-  calculatePolygonCentroid,
   calculatePolygonPerimeterM,
   type LatLngPoint,
 } from './utils/geo';
-import { runMonitoringCycle } from './utils/monitoringEngine';
 import {
   summarizeRisk,
   toAlertCandidate,
@@ -97,7 +93,6 @@ import {
   type RiskSeverity,
 } from './utils/disasterIntelligence';
 import {
-  DEFAULT_NOTIFICATION_PREFS,
   buildNotifications,
   buildEscalationNotification,
   fetchNotificationsOnce,
@@ -328,21 +323,6 @@ export default function App() {
     loadLocalPrefs('demo-user')
   );
   const [riskHistory, setRiskHistory] = useState<RiskHistoryEntry[]>(() => loadLocalRiskHistory());
-  const [monitoringStatus, setMonitoringStatus] = useState<{
-    label: string;
-    lastEvalAt: string | null;
-    nextEvalAt: string | null;
-    intervalMinutes: number;
-    errors: string[];
-    source: 'backend' | 'local';
-  }>({
-    label: 'IDLE',
-    lastEvalAt: null,
-    nextEvalAt: null,
-    intervalMinutes: 30,
-    errors: [],
-    source: 'local',
-  });
   const [pushPermission, setPushPermission] = useState<NotificationPermission | 'unsupported'>(
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
@@ -614,14 +594,6 @@ export default function App() {
     }) => {
       if (cancelled || !data?.status) return;
       const s = data.status;
-      setMonitoringStatus({
-        label: s.status ?? 'IDLE',
-        lastEvalAt: s.lastEvalAt ?? null,
-        nextEvalAt: s.nextEvalAt ?? null,
-        intervalMinutes: data.intervalMinutes ?? 30,
-        errors: Array.isArray(s.errors) ? s.errors : [],
-        source: 'backend',
-      });
       if (
         Array.isArray(s.assessments) &&
         s.assessments.length > 0 &&

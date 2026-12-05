@@ -45,47 +45,121 @@ export function describeWeatherCode(code: number, lang: 'en' | 'hi'): string {
   return lang === 'hi' ? 'आंधी / गरज-चमक' : 'Thunderstorm';
 }
 
-function validateAndNormalizeOpenMeteo(
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readNumber(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`Malformed Open-Meteo response: missing ${field}.`);
+  }
+  return value;
+}
+
+function readNumberSeries(
+  record: Record<string, unknown>,
+  field: string,
+  expectedLength: number
+): number[] | null {
+  const value = record[field];
+  if (!Array.isArray(value) || value.length !== expectedLength) return null;
+  const numbers = value.map((item) => (typeof item === 'number' ? item : Number.NaN));
+  return numbers.every(Number.isFinite) ? numbers : null;
+}
+
+export function normalizeOpenMeteoWeather(
   farmId: string,
   lat: number,
   lng: number,
   fetchedAt: string,
-  raw: Record<string, unknown>,
+  payload: unknown,
   isStaleCache: boolean
 ): LiveWeatherData {
-  const current = raw.current as Record<string, number> | undefined;
-  const daily = raw.daily as Record<string, unknown[]> | undefined;
-  const hourly = raw.hourly as Record<string, unknown[]> | undefined;
-  if (!current || !daily || !Array.isArray(daily.time)) {
+  if (!isRecord(payload) || !isRecord(payload.current) || !isRecord(payload.daily)) {
     throw new Error('Malformed Open-Meteo response.');
   }
 
-  const dailyPoints: DailyForecastPoint[] = daily.time.map((dateStr, i) => {
-    const precipProb = (daily.precipitation_probability_max as number[])?.[i];
-    const et0 = (daily.et0_fao_evapotranspiration as number[])?.[i];
+  const current = payload.current;
+  const daily = payload.daily;
+  const dates = daily.time;
+  if (!Array.isArray(dates) || dates.length === 0 || !dates.every((date) => typeof date === 'string')) {
+    throw new Error('Malformed Open-Meteo response: missing daily forecast dates.');
+  }
+
+  const dailyFields = {
+    tempMax: readNumberSeries(daily, 'temperature_2m_max', dates.length),
+    tempMin: readNumberSeries(daily, 'temperature_2m_min', dates.length),
+    rainfall: readNumberSeries(daily, 'precipitation_sum', dates.length),
+    humidity: readNumberSeries(daily, 'relative_humidity_2m_max', dates.length),
+    wind: readNumberSeries(daily, 'wind_speed_10m_max', dates.length),
+    weatherCode: readNumberSeries(daily, 'weather_code', dates.length),
+  };
+  if (Object.values(dailyFields).some((series) => series === null)) {
+    throw new Error('Malformed Open-Meteo response: incomplete daily forecast.');
+  }
+
+  const dailyProbability = readNumberSeries(
+    daily,
+    'precipitation_probability_max',
+    dates.length
+  );
+  const dailyEt0 = readNumberSeries(daily, 'et0_fao_evapotranspiration', dates.length);
+
+  const dailyPoints: DailyForecastPoint[] = dates.map((dateStr, i) => {
+    const precipProb = dailyProbability?.[i];
+    const et0 = dailyEt0?.[i];
     return {
-      date: String(dateStr),
-      tempMaxC: Number((daily.temperature_2m_max as number[])?.[i] ?? 0),
-      tempMinC: Number((daily.temperature_2m_min as number[])?.[i] ?? 0),
-      rainfallMm: Number((daily.precipitation_sum as number[])?.[i] ?? 0),
-      humidityMaxPct: Number((daily.relative_humidity_2m_max as number[])?.[i] ?? 65),
-      windMaxKmh: Number((daily.wind_speed_10m_max as number[])?.[i] ?? 10),
-      weatherCode: Number((daily.weather_code as number[])?.[i] ?? 0),
+      date: dateStr,
+      tempMaxC: dailyFields.tempMax![i],
+      tempMinC: dailyFields.tempMin![i],
+      rainfallMm: dailyFields.rainfall![i],
+      humidityMaxPct: dailyFields.humidity![i],
+      windMaxKmh: dailyFields.wind![i],
+      weatherCode: dailyFields.weatherCode![i],
       ...(Number.isFinite(precipProb) ? { precipProbabilityPct: Number(precipProb) } : {}),
       ...(Number.isFinite(et0) ? { et0Mm: Number(Number(et0).toFixed(2)) } : {}),
     };
   });
 
-  const hourlyPoints: HourlyForecastPoint[] = Array.isArray(hourly?.time)
-    ? (hourly!.time as string[]).map((timeStr, i) => {
-        const precipProb = (hourly!.precipitation_probability as number[])?.[i];
+  const hourly = isRecord(payload.hourly) ? payload.hourly : null;
+  const hourlyDates = hourly?.time;
+  const hourlyTemp = hourly && Array.isArray(hourlyDates)
+    ? readNumberSeries(hourly, 'temperature_2m', hourlyDates.length)
+    : null;
+  const hourlyHumidity = hourly && Array.isArray(hourlyDates)
+    ? readNumberSeries(hourly, 'relative_humidity_2m', hourlyDates.length)
+    : null;
+  const hourlyRainfall = hourly && Array.isArray(hourlyDates)
+    ? readNumberSeries(hourly, 'precipitation', hourlyDates.length)
+    : null;
+  const hourlyWind = hourly && Array.isArray(hourlyDates)
+    ? readNumberSeries(hourly, 'wind_speed_10m', hourlyDates.length)
+    : null;
+  const hourlyWeatherCode = hourly && Array.isArray(hourlyDates)
+    ? readNumberSeries(hourly, 'weather_code', hourlyDates.length)
+    : null;
+  const hourlyProbability =
+    hourly && Array.isArray(hourlyDates)
+      ? readNumberSeries(hourly, 'precipitation_probability', hourlyDates.length)
+      : null;
+
+  const hasValidHourly =
+    Array.isArray(hourlyDates) &&
+    hourlyDates.length > 0 &&
+    hourlyDates.every((time) => typeof time === 'string') &&
+    [hourlyTemp, hourlyHumidity, hourlyRainfall, hourlyWind, hourlyWeatherCode].every(
+      (series) => series !== null
+    );
+  const hourlyPoints: HourlyForecastPoint[] = hasValidHourly
+    ? hourlyDates.map((timeStr, i) => {
+        const precipProb = hourlyProbability?.[i];
         return {
-          time: String(timeStr),
-          tempC: Number((hourly!.temperature_2m as number[])?.[i] ?? 0),
-          humidityPct: Number((hourly!.relative_humidity_2m as number[])?.[i] ?? 0),
-          rainfallMm: Number((hourly!.precipitation as number[])?.[i] ?? 0),
-          windKmh: Number((hourly!.wind_speed_10m as number[])?.[i] ?? 0),
-          weatherCode: Number((hourly!.weather_code as number[])?.[i] ?? 0),
+          time: timeStr,
+          tempC: hourlyTemp![i],
+          humidityPct: hourlyHumidity![i],
+          rainfallMm: hourlyRainfall![i],
+          windKmh: hourlyWind![i],
+          weatherCode: hourlyWeatherCode![i],
           ...(Number.isFinite(precipProb)
             ? { precipProbabilityPct: Number(precipProb) }
             : {}),
@@ -100,11 +174,11 @@ function validateAndNormalizeOpenMeteo(
     provider: 'Open-Meteo Weather API',
     fetchedAt,
     isStaleCache,
-    currentTempC: Number(current.temperature_2m ?? 0),
-    humidityPct: Number(current.relative_humidity_2m ?? 0),
-    rainfallMm: Number(current.precipitation ?? 0),
-    windKmh: Number(current.wind_speed_10m ?? 0),
-    weatherCode: Number(current.weather_code ?? 0),
+    currentTempC: readNumber(current.temperature_2m, 'current.temperature_2m'),
+    humidityPct: readNumber(current.relative_humidity_2m, 'current.relative_humidity_2m'),
+    rainfallMm: readNumber(current.precipitation, 'current.precipitation'),
+    windKmh: readNumber(current.wind_speed_10m, 'current.wind_speed_10m'),
+    weatherCode: readNumber(current.weather_code, 'current.weather_code'),
     daily: dailyPoints,
     ...(hourlyPoints.length ? { hourly: hourlyPoints } : {}),
     ...(dailyPoints[0]?.precipProbabilityPct !== undefined
@@ -119,33 +193,72 @@ export async function fetchFarmWeather(
   lat: number,
   lng: number
 ): Promise<LiveWeatherData> {
-  try {
-    const res = await fetch(`/api/weather?lat=${lat}&lng=${lng}`, {
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      throw new Error(`Weather service returned HTTP ${res.status}`);
+  let lastError: Error = new Error('Live weather unavailable');
+  const query = new URLSearchParams({ lat: String(lat), lng: String(lng) });
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let res: Response;
+    try {
+      res = await fetch(`/api/weather?${query}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error('Live weather unavailable');
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
+      break;
     }
-    const payload = await res.json();
-    const normalized = validateAndNormalizeOpenMeteo(
-      farmId,
-      lat,
-      lng,
-      payload.fetchedAt || new Date().toISOString(),
-      payload.data,
-      false
-    );
-    await saveWeatherCache(farmId, normalized);
-    return normalized;
-  } catch (err) {
-    // Fallback strictly to previously cached real Open-Meteo snapshot (marked stale)
+
+    if (!res.ok) {
+      lastError = new Error(`Weather service returned HTTP ${res.status}`);
+      if (attempt === 0 && (res.status === 429 || res.status >= 500)) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        continue;
+      }
+      break;
+    }
+
+    try {
+      const payload: unknown = await res.json();
+      if (!isRecord(payload)) throw new Error('Malformed weather service response.');
+      const fetchedAt =
+        typeof payload.fetchedAt === 'string' ? payload.fetchedAt : new Date().toISOString();
+      const normalized = normalizeOpenMeteoWeather(
+        farmId,
+        lat,
+        lng,
+        fetchedAt,
+        payload.data,
+        false
+      );
+      await saveWeatherCache(farmId, normalized);
+      return normalized;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error('Live weather unavailable');
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    }
+  }
+
+  // Never reuse a snapshot from a different field location.
+  try {
     const cached = await loadWeatherCache<LiveWeatherData>(farmId);
-    if (cached && cached.daily?.length) {
+    const sameLocation =
+      cached &&
+      Math.abs(cached.lat - lat) <= 0.001 &&
+      Math.abs(cached.lng - lng) <= 0.001;
+    if (sameLocation && cached.daily?.length) {
       return {
         ...cached,
         isStaleCache: true,
       };
     }
-    throw err instanceof Error ? err : new Error('Live weather unavailable');
+  } catch {
+    // IndexedDB may be unavailable in restricted/private browsing contexts.
   }
+
+  throw lastError;
 }

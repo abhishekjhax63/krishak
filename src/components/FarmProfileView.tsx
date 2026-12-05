@@ -31,7 +31,6 @@ import { CATEGORY_LABEL } from '../services/notifications';
 import type { RiskHistoryEntry } from '../services/riskHistory';
 import { DISASTER_TYPE_MAP, severityToBand, RISK_BAND_STYLE } from '../utils/disasterIntelligence';
 import { describeWeatherCode } from '../services/weatherService';
-import { SavedLandsView } from './SavedLandsView';
 import type { LatLngPoint } from '../utils/geo';
 import {
   PremiumCard,
@@ -45,6 +44,10 @@ import {
   BentoItem,
   cx,
 } from './ui';
+
+const SavedLandsView = React.lazy(() =>
+  import('./SavedLandsView').then((module) => ({ default: module.SavedLandsView }))
+);
 
 export interface FarmProfileViewProps {
   language: 'en' | 'hi';
@@ -243,20 +246,28 @@ export const FarmProfileView: React.FC<FarmProfileViewProps> = ({
 
       {/* MY LANDS */}
       {tab === 'lands' && (
-        <SavedLandsView
-          language={language}
-          farms={farms}
-          activeFarm={activeFarm}
-          farmerName={farmerName}
-          isDemoMode={isDemoMode}
-          currentUserId={currentUserId}
-          riskHistory={riskHistory}
-          onSelectFarm={onSelectFarm}
-          onSaveFarm={onSaveFarm}
-          onDeleteFarm={onDeleteFarm}
-          onUpdateBoundary={onUpdateBoundary}
-          onOpenOnMap={onOpenOnMap}
-        />
+        <React.Suspense
+          fallback={
+            <div role="status" className="kr-caption p-4">
+              {hi ? 'भूमि जानकारी लोड हो रही है…' : 'Loading saved lands…'}
+            </div>
+          }
+        >
+          <SavedLandsView
+            language={language}
+            farms={farms}
+            activeFarm={activeFarm}
+            farmerName={farmerName}
+            isDemoMode={isDemoMode}
+            currentUserId={currentUserId}
+            riskHistory={riskHistory}
+            onSelectFarm={onSelectFarm}
+            onSaveFarm={onSaveFarm}
+            onDeleteFarm={onDeleteFarm}
+            onUpdateBoundary={onUpdateBoundary}
+            onOpenOnMap={onOpenOnMap}
+          />
+        </React.Suspense>
       )}
 
       {/* CROP HEALTH */}
