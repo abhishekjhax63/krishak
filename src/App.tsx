@@ -288,6 +288,15 @@ export default function App() {
   const [weatherError, setWeatherError] = useState<string | null>(null);
   /** Bumped by the manual refresh button to re-run the weather fetch effect. */
   const [weatherRefreshKey, setWeatherRefreshKey] = useState(0);
+  /**
+   * Spec §1 — when the farmer has not saved a field yet, live weather follows the
+   * device location instead of a hardcoded default. Populated only when location
+   * permission is ALREADY granted, so it never fires a surprise prompt outside the
+   * permission setup screen.
+   */
+  const [deviceWeatherCoords, setDeviceWeatherCoords] = useState<{ lat: number; lng: number } | null>(
+    null
+  );
   /** First-time permission setup sheet (spec §5). */
   const [permissionSetupOpen, setPermissionSetupOpen] = useState(false);
   const [liveLocationBusy, setLiveLocationBusy] = useState(false);
@@ -1005,14 +1014,69 @@ export default function App() {
     };
   }, [authReady, user, isDemoMode]);
 
-  // Fetch live Open-Meteo weather whenever active farm coordinates change
+  /**
+   * Spec §1 — resolve the coordinates live weather should be fetched for.
+   *
+   * A saved field always wins. Only when a real (non-demo) farmer has no saved
+   * field yet does the device location take over, and only once it has been
+   * granted — so no hardcoded default location drives production weather.
+   */
+  const weatherFetchPoint = useMemo(() => {
+    const hasSavedField = farms.some((f) => !f.isDemo);
+    if (!isDemoMode && !hasSavedField && deviceWeatherCoords) {
+      return { lat: deviceWeatherCoords.lat, lng: deviceWeatherCoords.lng };
+    }
+    return { lat: activeFarm.centerLat, lng: activeFarm.centerLng };
+  }, [isDemoMode, farms, deviceWeatherCoords, activeFarm.centerLat, activeFarm.centerLng]);
+
+  /**
+   * Spec §1 — "if no farm is selected, use the user's current location after
+   * permission". Runs only for a real farmer with no saved field, and only when
+   * geolocation is already granted (checked without prompting).
+   */
+  useEffect(() => {
+    if (stage !== 'app' || isDemoMode) return;
+    if (farms.some((f) => !f.isDemo)) return;
+    if (deviceWeatherCoords) return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+
+    let cancelled = false;
+    const resolve = () => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (cancelled) return;
+          setDeviceWeatherCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 12000, maximumAge: 5 * 60 * 1000 }
+      );
+    };
+
+    const permissions = navigator.permissions;
+    if (permissions?.query) {
+      permissions
+        .query({ name: 'geolocation' as PermissionName })
+        .then((status) => {
+          if (!cancelled && status.state === 'granted') resolve();
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      cancelled = true;
+    };
+    // `permissionSetupOpen` re-runs this as soon as the farmer grants location in
+    // the permission sheet, so weather switches to the device location immediately.
+  }, [stage, isDemoMode, farms, deviceWeatherCoords, permissionSetupOpen]);
+
+  // Fetch live Open-Meteo weather whenever the active field's coordinates change
   useEffect(() => {
     if (stage !== 'app') return;
     let cancelled = false;
     setWeatherLoading(true);
     setWeatherError(null);
 
-    fetchFarmWeather(activeFarm.id, activeFarm.centerLat, activeFarm.centerLng)
+    fetchFarmWeather(activeFarm.id, weatherFetchPoint.lat, weatherFetchPoint.lng)
       .then((data) => {
         if (!cancelled) setWeather(data);
       })
@@ -1031,8 +1095,8 @@ export default function App() {
   }, [
     stage,
     activeFarm.id,
-    activeFarm.centerLat,
-    activeFarm.centerLng,
+    weatherFetchPoint.lat,
+    weatherFetchPoint.lng,
     weatherRefreshKey,
   ]);
 
