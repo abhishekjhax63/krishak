@@ -66,8 +66,15 @@ import {
   type MandiAlertRecord,
 } from './src/services/supabaseServer.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// `import.meta.url` is unavailable when this file is bundled as CommonJS (e.g.
+// by Vercel's Node builder), so resolve it defensively and fall back to cwd.
+const __dirname = (() => {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+})();
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -432,7 +439,9 @@ const DATA_GOV_RESOURCE_ID = '9ef84268-d588-465a-a308-a864a43d0070';
 const DATA_GOV_BASE = `https://api.data.gov.in/resource/${DATA_GOV_RESOURCE_ID}`;
 const MANDI_CACHE_TTL_MS = 30 * 60 * 1000;
 const MANDI_MAX_LIMIT = 500;
-const MANDI_HISTORY_FILE = path.resolve(process.cwd(), '.krishak-mandi-history.json');
+// Vercel's serverless filesystem is read-only except `/tmp`.
+const WRITABLE_DIR = process.env.VERCEL ? '/tmp' : process.cwd();
+const MANDI_HISTORY_FILE = path.resolve(WRITABLE_DIR, '.krishak-mandi-history.json');
 
 function getDataGovKey(): string | null {
   const raw = process.env.DATA_GOV_API_KEY || process.env.DATA_GOV_IN_API_KEY;
@@ -656,7 +665,18 @@ function mandiStr(value: unknown): string | undefined {
   return s || undefined;
 }
 
-async function startServer() {
+// The monitoring service from the most recent `createApp()` call, so the
+// long-lived server entry point can start its background scheduler.
+let monitoringService: ReturnType<typeof createMonitoringService> | null = null;
+
+/**
+ * Builds the KRISHAK Express application containing every `/api/*` route.
+ * Exported so the identical handlers are reused in two runtimes:
+ *   1. the long-lived Node server (`startServer`, local dev + `npm start`), and
+ *   2. the Vercel serverless function (`api/index.ts`) in production.
+ * It never calls `listen()` or serves the frontend, so it stays platform-agnostic.
+ */
+export async function createApp(): Promise<express.Express> {
   const app = express();
   app.use(express.json({ limit: '8mb' }));
   // Protect the shared AI quota from request storms.
@@ -1939,6 +1959,7 @@ async function startServer() {
     simulatedFloodVillages: SIMULATED_DISASTER_VILLAGES,
     logger: (m) => console.log(m),
   });
+  monitoringService = monitoring;
 
   app.post('/api/monitoring/register', (req, res) => {
     const { userId, language, farms, activeFarmId, includeSimulatedFlood } = req.body ?? {};
@@ -2301,6 +2322,16 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+/**
+ * Long-lived Node entry point (local dev + `npm start`).
+ * On Vercel the app is served through `api/index.ts`, so this is skipped there.
+ */
+async function startServer() {
+  const app = await createApp();
+
   // Frontend serving (Vite dev middleware or built dist/)
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -2318,14 +2349,18 @@ async function startServer() {
   }
 
   // Start the independent background monitoring scheduler (Phase 8).
-  monitoring.start();
+  monitoringService?.start();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`KRISHAK server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start KRISHAK server:', err);
-  process.exit(1);
-});
+// Only auto-start the long-lived server outside Vercel's serverless runtime,
+// where `api/index.ts` consumes `createApp` directly instead.
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start KRISHAK server:', err);
+    process.exit(1);
+  });
+}

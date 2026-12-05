@@ -141,7 +141,9 @@ function emptySummary(userId: string): MonitoringRunSummary {
 
 export function createMonitoringService(options: MonitoringServiceOptions): MonitoringService {
   const intervalMinutes = options.intervalMinutes ?? DEFAULT_MONITORING_INTERVAL_MINUTES;
-  const stateFile = options.stateFile ?? path.resolve(process.cwd(), '.krishak-monitoring-state.json');
+  // Vercel's serverless filesystem is read-only except `/tmp`.
+  const writableDir = process.env.VERCEL ? '/tmp' : process.cwd();
+  const stateFile = options.stateFile ?? path.resolve(writableDir, '.krishak-monitoring-state.json');
   const log = options.logger ?? ((m: string) => console.log(m));
 
   const targets = new Map<string, MonitoringTarget>();
