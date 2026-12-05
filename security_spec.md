@@ -1,24 +1,46 @@
-# KRISHAK Security Specification & Dirty Dozen Payloads
+# KRISHAK Security Specification
 
-## 1. Data Invariants
-1. **Identity Integrity**: Every user-owned document (`farms`, `farmBoundaries`, `cropObservations`, `cropScreenings`, `weatherSnapshots`, `riskReports`, `financialScenarios`, `alerts`, `actionLogs`, `voiceCommandLogs`, `satelliteObservations`) MUST set `ownerId == request.auth.uid` on creation and MUST keep `ownerId` immutable on update.
-2. **No Self-Assigned Admin**: A user creating `/users/{userId}` MUST NOT set `role == 'ADMIN'` unless they are already verified as an admin (`isAdmin()`). On update, a non-admin cannot escalate `role` to `'ADMIN'` or `'EXPERT'`.
-3. **Referential Consistency**: Child farm records (`farmBoundaries`, `cropObservations`, `cropScreenings`, `riskReports`, `financialScenarios`) MUST reference an existing `/farms/{farmId}` document whose `ownerId == request.auth.uid`.
-4. **Temporal Integrity**: `createdAt` and `updatedAt` timestamps MUST equal `request.time`.
-5. **PII Isolation**: User profile documents containing `email` are readable ONLY by the document owner (`request.auth.uid == userId`) or an admin.
-6. **Strict Schema Enforcement**: Shadow fields and oversized strings (> maxLength) or unbounded arrays are rejected on every write.
-7. **Terminal State Locking**: Once an `expertReviews` document transitions to `REVIEWED`, non-admins cannot mutate it.
+This document describes the deployed architecture and its current trust boundaries. Firestore policy, Supabase API authorization, third-party AI configuration, and device permissions are separate controls; none should be treated as a substitute for another.
 
-## 2. The "Dirty Dozen" Attack Payloads
-1. **Self-Admin Registration**: `POST /users/attacker` with `{ uid: "attacker", role: "ADMIN", ... }` -> `PERMISSION_DENIED`.
-2. **Role Escalation Update**: `PATCH /users/farmer1` updating `{ role: "ADMIN" }` -> `PERMISSION_DENIED`.
-3. **Cross-Tenant Farm Creation**: `POST /farms/f1` as `farmer1` with `{ ownerId: "farmer2", ... }` -> `PERMISSION_DENIED`.
-4. **Shadow Field Injection**: `POST /farms/f1` with extra `{ isVerified: true, adminOverride: true }` -> `PERMISSION_DENIED`.
-5. **ID Poisoning**: `POST /farms/${"a".repeat(200)}` -> `PERMISSION_DENIED`.
-6. **Client Timestamp Spoofing**: `POST /farms/f1` with `createdAt: "1999-01-01T00:00:00Z"` instead of server timestamp -> `PERMISSION_DENIED`.
-7. **Orphaned Boundary Write**: `POST /farmBoundaries/b1` referencing non-existent `farmId: "ghost_farm"` -> `PERMISSION_DENIED`.
-8. **Cross-Owner Boundary Hijack**: `POST /farmBoundaries/b1` referencing `farmer2`'s existing `farmId` -> `PERMISSION_DENIED`.
-9. **PII Blanket Read**: `GET /users/farmer2` as `farmer1` -> `PERMISSION_DENIED`.
-10. **Unfiltered List Scrape**: `LIST /farms` without `where('ownerId', '==', uid)` -> `PERMISSION_DENIED`.
-11. **Oversized Note DoW**: `POST /cropObservations/o1` with `note` length > 1000 -> `PERMISSION_DENIED`.
-12. **Alert Tampering**: `PATCH /alerts/a1` modifying `severity` or `titleEn` instead of `isRead` -> `PERMISSION_DENIED`.
+## Authentication and Firestore
+
+- Firebase Authentication provides email/password and Google sign-in. Email/password sign-up sends a verification email. The app creates a cloud profile for verified users; demo and offline state is handled separately.
+- `firestore.rules` is the canonical Cloud Firestore policy. It defaults to deny and scopes reads to the signed-in owner or an admin. Most user-data creates and updates require a verified email, owner identity is bound to the Firebase UID, and updates cannot transfer ownership.
+- User profiles expose email only to that profile's owner or an admin. Admin privileges are granted by a verified allowlisted email or an existing `/admins/{uid}` record; changes to admin records require an existing admin.
+- Farm and boundary schemas include the app's current bounded provenance, farmer-confirmation, GPS-accuracy, perimeter, notes, monitoring, and alert-preference fields. GPS or manually drawn geometry is not proof of legal ownership.
+- `firestore.rules.test.ts` contains static source-contract tests. It does not execute the rules in the Firebase Emulator, so emulator-based allow/deny tests remain a separate verification gap.
+- The Firebase web config in `firebase-applet-config.json` is required by `src/services/firebase.ts`. Its web API key identifies the Firebase app; it is not a server credential. Restrict it to the expected Firebase APIs and production domains in Google Cloud/Firebase settings.
+
+## Supabase API Trust Boundary
+
+- Supabase/Postgres is an additional server-side integration; the current frontend's primary auth and persistence adapters still use Firebase Auth and Cloud Firestore.
+- `/api/db/*` uses `SUPABASE_URL` and `SUPABASE_SECRET_KEY` on the server. The secret key must never be placed in frontend code, `metadata.json`, or committed environment files.
+- **Current limitation:** these database routes accept caller-supplied `ownerId` or `userId` values and do not verify a Firebase ID token. The service-role key bypasses Supabase Row Level Security, so query filters are not an authentication boundary. A caller may be able to read or modify another user's Supabase rows by supplying that user's identifier.
+- Do not treat these routes as protecting user data until they verify the Firebase bearer token, derive the user identity from the verified token, and reject mismatched record owners. Supabase RLS remains useful for direct anon/authenticated roles but does not constrain service-role requests.
+
+## Gemini and External Services
+
+- Gemini requests are made from the server using `GEMINI_API_KEY` or `GOOGLE_API_KEY`. Keep the key in the hosting provider's server-side environment settings. The browser must not receive it. If the key is absent or rejected, AI endpoints report an unavailable/error state and deterministic voice-command handling remains available where supported.
+- Weather requests are proxied to Open-Meteo using supplied farm/device coordinates. The server does not need a Gemini key for weather. Mandi data availability depends on the server-side `DATA_GOV_API_KEY`; missing credentials must be shown as unavailable rather than replaced by invented prices.
+- Do not log provider credentials or raw authorization headers. Avoid logging precise location, voice audio, or other personal data unless a documented operational need and retention policy exist.
+
+## Location and Microphone
+
+- Geolocation and microphone access are optional browser permissions and require HTTPS (or localhost). Users may skip or deny setup and can use supported non-GPS/non-voice paths.
+- GPS is used to locate the device/farm and provide local weather or assist boundary capture. Coordinates may be sent to the weather proxy and saved as farm center/boundary data in the user's Firestore records.
+- KRISHAK does not create legal property boundaries from a GPS fix. A farmer must draw, walk, import, or otherwise review and confirm boundary geometry; provenance and confirmation are stored separately.
+- The one-time permission screen opens a short microphone stream only to request permission and immediately stops its tracks. The voice assistant opens microphone capture only during an active voice interaction and releases its stream when the interaction stops or ends. Voice/audio may be sent to configured server transcription/AI endpoints; permission does not imply continuous recording.
+
+## Security Regression Cases
+
+The Firestore rules and tests should continue to enforce these cases:
+
+1. Unauthenticated reads and writes fail through the default-deny rule.
+2. A user cannot create another user's profile, self-assign an admin role, or escalate their role.
+3. A farm write with an owner ID other than `request.auth.uid` fails; an update cannot change its owner.
+4. An unknown farm field, oversized note, invalid provenance value, or out-of-range GPS accuracy fails.
+5. A farm boundary cannot be written by a different owner or without an existing farm owned by the caller.
+6. A non-admin cannot read another user's profile or change immutable alert content.
+7. A reviewed expert review cannot be modified by a non-admin.
+
+These cases describe Firestore only. They do not mitigate the Supabase route limitation above.

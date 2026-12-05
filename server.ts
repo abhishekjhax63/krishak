@@ -2164,8 +2164,10 @@ export async function createApp(): Promise<express.Express> {
   /* ======================================================================
      SUPABASE (Postgres) DATA LAYER
      The browser never holds the Supabase secret key; every call is proxied
-     here. owner/user ids are supplied by the caller and enforced on each
-     query. See supabase/schema.sql for the RLS / trust model.
+     here. owner/user ids are supplied by the caller and used as query filters,
+     but the caller's Firebase identity is not verified on these routes. The
+     service-role key bypasses RLS, so those filters are not an authorization
+     boundary. See supabase/schema.sql for the current trust limitation.
      ====================================================================== */
 
   const sendDbError = (res: express.Response, err: unknown, status = 500) => {

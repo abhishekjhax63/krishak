@@ -5,11 +5,13 @@
 -- --------------
 -- The browser authenticates with Firebase. It NEVER talks to Supabase directly,
 -- because the Supabase secret key must stay server-side. All writes go through
--- the KRISHAK Express server (server.ts), which verifies the caller's Firebase
--- ID token, takes the owner id from the *verified* token, and writes with the
--- service-role key. RLS is therefore deny-by-default for anon/authenticated
--- Supabase roles; the owner policies below only match when a Firebase identity
--- is bridged into Supabase as a third-party auth provider (auth.jwt() ->> 'sub').
+-- the KRISHAK Express server (server.ts), which currently uses the service-role
+-- key without verifying a Firebase ID token. The /api/db/* routes accept
+-- caller-supplied owner/user ids; their query filters are not an authorization
+-- boundary because the service role bypasses RLS. Do not rely on those routes
+-- for user-data isolation until token verification is implemented and identity
+-- is derived from the verified token. RLS still applies to direct anon and
+-- authenticated Supabase roles; the service role bypasses it.
 --
 -- This file is idempotent: safe to re-run.
 

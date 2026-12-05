@@ -99,7 +99,8 @@ service cloud.firestore {
           'farmName', 'cropType', 'plantingDate', 'cropStage', 'areaHectares',
           'irrigationMethod', 'drainageCondition', 'expectedYieldQuintalsPerHa',
           'expectedPricePerQuintal', 'centerLat', 'centerLng', 'isDemo',
-          'alertPreferences', 'createdAt', 'updatedAt'
+          'alertPreferences', 'boundarySource', 'verificationStatus', 'gpsAccuracyM',
+          'perimeterM', 'landNotes', 'monitoringEnabled', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
         isValidNonEmptyString(data.farmerName, 120) &&
@@ -111,6 +112,16 @@ service cloud.firestore {
         (!('khesraNumber' in data) || isValidOptionalString(data.khesraNumber, 40)) &&
         (!('soilType' in data) || isValidOptionalString(data.soilType, 60)) &&
         (!('alertPreferences' in data) || isValidLandAlertPreferences(data.alertPreferences)) &&
+        (!('boundarySource' in data) || data.boundarySource in [
+          'MANUAL_DRAWN', 'GPS_RECORDED', 'IMPORTED_GEOMETRY',
+          'AI_ASSISTED_ESTIMATE', 'OFFICIAL_CADASTRAL'
+        ]) &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['UNVERIFIED', 'USER_CONFIRMED']) &&
+        (!('gpsAccuracyM' in data) || data.gpsAccuracyM == null ||
+          (data.gpsAccuracyM is number && data.gpsAccuracyM >= 0 && data.gpsAccuracyM <= 1000)) &&
+        (!('perimeterM' in data) || (data.perimeterM is number && data.perimeterM >= 0 && data.perimeterM <= 1000000)) &&
+        (!('landNotes' in data) || isValidOptionalString(data.landNotes, 400)) &&
+        (!('monitoringEnabled' in data) || data.monitoringEnabled is bool) &&
         isValidNonEmptyString(data.farmName, 120) &&
         isValidNonEmptyString(data.cropType, 60) &&
         isValidNonEmptyString(data.plantingDate, 32) &&
@@ -129,12 +140,23 @@ service cloud.firestore {
 
     function isValidFarmBoundary(data) {
       return data.keys().hasAll(['farmId', 'ownerId', 'points', 'calculatedAreaHectares', 'updatedAt']) &&
-        data.keys().hasOnly(['farmId', 'ownerId', 'points', 'calculatedAreaHectares', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'farmId', 'ownerId', 'points', 'calculatedAreaHectares',
+          'perimeterM', 'boundarySource', 'verificationStatus', 'gpsAccuracyM', 'updatedAt'
+        ]) &&
         isValidId(data.farmId) &&
         isValidId(data.ownerId) &&
         data.points is list && data.points.size() >= 3 && data.points.size() <= 100 &&
         data.points[0] is map &&
         data.calculatedAreaHectares is number && data.calculatedAreaHectares > 0 && data.calculatedAreaHectares <= 5000 &&
+        (!('perimeterM' in data) || (data.perimeterM is number && data.perimeterM >= 0 && data.perimeterM <= 1000000)) &&
+        (!('boundarySource' in data) || data.boundarySource in [
+          'MANUAL_DRAWN', 'GPS_RECORDED', 'IMPORTED_GEOMETRY',
+          'AI_ASSISTED_ESTIMATE', 'OFFICIAL_CADASTRAL'
+        ]) &&
+        (!('verificationStatus' in data) || data.verificationStatus in ['UNVERIFIED', 'USER_CONFIRMED']) &&
+        (!('gpsAccuracyM' in data) || data.gpsAccuracyM == null ||
+          (data.gpsAccuracyM is number && data.gpsAccuracyM >= 0 && data.gpsAccuracyM <= 1000)) &&
         data.updatedAt is timestamp;
     }
 
@@ -459,7 +481,8 @@ service cloud.firestore {
             'farmName', 'cropType', 'plantingDate', 'cropStage', 'areaHectares',
             'irrigationMethod', 'drainageCondition', 'expectedYieldQuintalsPerHa',
             'expectedPricePerQuintal', 'centerLat', 'centerLng',
-            'alertPreferences', 'updatedAt'
+            'alertPreferences', 'boundarySource', 'verificationStatus', 'gpsAccuracyM',
+            'perimeterM', 'landNotes', 'monitoringEnabled', 'updatedAt'
           ])
         )
       );
@@ -479,7 +502,10 @@ service cloud.firestore {
           incoming().ownerId == existing().ownerId &&
           incoming().farmId == existing().farmId &&
           incoming().updatedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['points', 'calculatedAreaHectares', 'updatedAt'])
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'points', 'calculatedAreaHectares', 'perimeterM',
+            'boundarySource', 'verificationStatus', 'gpsAccuracyM', 'updatedAt'
+          ])
         )
       );
       allow delete: if isValidId(boundaryId) && (isOwner(existing().ownerId) || isAdmin());

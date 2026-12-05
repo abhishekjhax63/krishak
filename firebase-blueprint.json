@@ -31,7 +31,7 @@
     },
     "Farm": {
       "title": "Farm",
-      "description": "Registered agricultural plot owned by a farmer, optionally tagged with Khata/Khesra land record numbers",
+      "description": "Registered agricultural plot owned by a farmer, including farmer-confirmed boundary provenance and optional monitoring metadata",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -47,13 +47,13 @@
         "cropType": { "type": "string", "minLength": 1, "maxLength": 60 },
         "plantingDate": { "type": "string", "maxLength": 32 },
         "cropStage": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "areaHectares": { "type": "number" },
+        "areaHectares": { "type": "number", "exclusiveMinimum": 0, "maximum": 5000 },
         "irrigationMethod": { "type": "string", "minLength": 1, "maxLength": 60 },
         "drainageCondition": { "type": "string", "enum": ["GOOD", "MODERATE", "POOR"] },
-        "expectedYieldQuintalsPerHa": { "type": "number" },
-        "expectedPricePerQuintal": { "type": "number" },
-        "centerLat": { "type": "number" },
-        "centerLng": { "type": "number" },
+        "expectedYieldQuintalsPerHa": { "type": "number", "minimum": 0, "maximum": 2000 },
+        "expectedPricePerQuintal": { "type": "number", "minimum": 0, "maximum": 500000 },
+        "centerLat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "centerLng": { "type": "number", "minimum": -180, "maximum": 180 },
         "alertPreferences": {
           "type": "object",
           "description": "Per-land smart alert preferences (Phase 5/17)",
@@ -64,6 +64,19 @@
           },
           "required": ["enabled", "hazards", "minSeverity"]
         },
+        "boundarySource": {
+          "type": "string",
+          "enum": ["MANUAL_DRAWN", "GPS_RECORDED", "IMPORTED_GEOMETRY", "AI_ASSISTED_ESTIMATE", "OFFICIAL_CADASTRAL"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "description": "Farmer review state; a drawn or GPS boundary is not legal proof of ownership",
+          "enum": ["UNVERIFIED", "USER_CONFIRMED"]
+        },
+        "gpsAccuracyM": { "type": ["number", "null"], "minimum": 0, "maximum": 1000 },
+        "perimeterM": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "landNotes": { "type": "string", "maxLength": 400 },
+        "monitoringEnabled": { "type": "boolean" },
         "isDemo": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -82,8 +95,31 @@
       "properties": {
         "farmId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "points": { "type": "array" },
-        "calculatedAreaHectares": { "type": "number" },
+        "points": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+              "lng": { "type": "number", "minimum": -180, "maximum": 180 }
+            },
+            "required": ["lat", "lng"],
+            "additionalProperties": false
+          }
+        },
+        "calculatedAreaHectares": { "type": "number", "exclusiveMinimum": 0, "maximum": 5000 },
+        "perimeterM": { "type": "number", "minimum": 0, "maximum": 1000000 },
+        "boundarySource": {
+          "type": "string",
+          "enum": ["MANUAL_DRAWN", "GPS_RECORDED", "IMPORTED_GEOMETRY", "AI_ASSISTED_ESTIMATE", "OFFICIAL_CADASTRAL"]
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["UNVERIFIED", "USER_CONFIRMED"]
+        },
+        "gpsAccuracyM": { "type": ["number", "null"], "minimum": 0, "maximum": 1000 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["farmId", "ownerId", "points", "calculatedAreaHectares", "updatedAt"]
