@@ -20,8 +20,8 @@ const heroClouds = [
   { id: 'far-l', cls: 'left-[5%] top-[14%] w-[20%] max-w-[190px]', speed: 1, drift: '52s', opacity: 0.4, blur: 'blur(2px) brightness(0.98)', enterX: 0, fadeIn: true },
   { id: 'far-r', cls: 'right-[8%] top-[18%] w-[16%] max-w-[150px]', speed: 1, drift: '58s', opacity: 0.36, blur: 'blur(2px) brightness(0.98)', flip: true, enterX: 0, fadeIn: true },
   // foreground — bottom corners only, reduced size & opacity (smaller on mobile)
-  { id: 'near-l', cls: '-left-[6%] bottom-[-10%] w-[24%] max-w-[220px] sm:w-[30%] sm:max-w-[320px]', speed: 3, drift: '36s', opacity: 0.58, blur: 'none', enterX: '16%' },
-  { id: 'near-r', cls: '-right-[6%] bottom-[-12%] w-[26%] max-w-[230px] sm:w-[32%] sm:max-w-[340px]', speed: 3, drift: '40s', opacity: 0.58, blur: 'none', flip: true, enterX: '-16%' },
+  { id: 'near-l', cls: '-left-[8%] bottom-[-20%] w-[20%] max-w-[190px] sm:w-[26%] sm:max-w-[270px]', speed: 3, drift: '36s', opacity: 0.42, blur: 'none', enterX: '18%' },
+  { id: 'near-r', cls: '-right-[8%] bottom-[-22%] w-[22%] max-w-[200px] sm:w-[28%] sm:max-w-[290px]', speed: 3, drift: '40s', opacity: 0.42, blur: 'none', flip: true, enterX: '-18%' },
 ];
 
 function Hero({ language }: { language: LandLang }) {
