@@ -10,6 +10,11 @@ export interface LandingCopy {
   home: string;
   about: string;
   features: string;
+  modules: string;
+  modulesKicker: string;
+  modulesTitle: string;
+  modulesSub: string;
+  modulesList: { title: string; desc: string }[];
   login: string;
   start: string;
   heroTitle: string;
@@ -74,6 +79,69 @@ export const landingCopy: Record<LandLang, LandingCopy> = {
     home: 'Home',
     about: 'About',
     features: 'Features',
+    modules: 'Modules',
+    modulesKicker: 'All modules',
+    modulesTitle: 'One platform. Every field.',
+    modulesSub:
+      'Every KRISHAK module reads the same land, soil and weather data — so your whole season stays in one calm place.',
+    modulesList: [
+      {
+        title: 'Dashboard',
+        desc: 'Your whole farm on one calm screen — weather, risk and today’s actions, together.',
+      },
+      {
+        title: 'My Lands',
+        desc: 'Save every plot with its boundary, Khata and Khesra, and switch between them in a tap.',
+      },
+      {
+        title: 'Find My Land',
+        desc: 'Locate a field on the map, walk its boundary and cover your live location automatically.',
+      },
+      {
+        title: 'Crop Care AI',
+        desc: 'Scan a leaf, get an instant health read and a clear next step for your crop.',
+      },
+      {
+        title: 'Soil Intelligence',
+        desc: 'Understand your soil type and what it means for the crop you plan to grow.',
+      },
+      {
+        title: 'Live Weather',
+        desc: 'Real-time forecasts, rainfall and heat signals for the exact parcel you farm.',
+      },
+      {
+        title: 'Risk Shield',
+        desc: 'An explainable risk index for waterlogging, heat and lodging before the weather turns.',
+      },
+      {
+        title: 'Disaster Map',
+        desc: 'See nearby flood, drought and storm alerts and prepare before they reach you.',
+      },
+      {
+        title: 'Digital Twin',
+        desc: 'A living model of your field that blends soil, crop stage and weather in one view.',
+      },
+      {
+        title: 'Mandi Rates',
+        desc: 'Live mandi prices with distance, transport cost and expected net return per quintal.',
+      },
+      {
+        title: 'Financial Simulator',
+        desc: 'Model cost, yield and profit scenarios before you commit to a season.',
+      },
+      {
+        title: 'Alerts & Reports',
+        desc: 'Timely alerts and downloadable reports you can carry to the market or the bank.',
+      },
+      {
+        title: 'AI Voice Assistant',
+        desc: 'Ask about your crops and fields in Hindi or English, just by speaking.',
+      },
+      {
+        title: 'Mobile App',
+        desc: 'Install KRISHAK on your phone and keep working offline, right in the field.',
+      },
+    ],
     login: 'Login',
     start: 'Get Started',
     heroTitle: 'Grow with nature.',
@@ -137,6 +205,69 @@ export const landingCopy: Record<LandLang, LandingCopy> = {
     home: 'होम',
     about: 'परिचय',
     features: 'सुविधाएँ',
+    modules: 'मॉड्यूल',
+    modulesKicker: 'सभी मॉड्यूल',
+    modulesTitle: 'एक मंच। हर खेत।',
+    modulesSub:
+      'कृषक का हर मॉड्यूल एक ही ज़मीन, मिट्टी और मौसम के डेटा पर चलता है — ताकि आपका पूरा सीज़न एक जगह रहे।',
+    modulesList: [
+      {
+        title: 'डैशबोर्ड',
+        desc: 'आपका पूरा खेत एक सरल स्क्रीन पर — मौसम, जोखिम और आज के काम साथ में।',
+      },
+      {
+        title: 'मेरी ज़मीन',
+        desc: 'हर खेत को उसकी सीमा, खाता और खेसरा के साथ सहेजें और एक टैप में बदलें।',
+      },
+      {
+        title: 'मेरी ज़मीन खोजें',
+        desc: 'नक्शे पर खेत खोजें, उसकी सीमा बनाएँ और अपनी लाइव लोकेशन से खेत अपने आप ढकें।',
+      },
+      {
+        title: 'फसल देखभाल AI',
+        desc: 'पत्ती स्कैन करें, तुरंत सेहत जानें और अपनी फसल के लिए अगला स्पष्ट कदम पाएँ।',
+      },
+      {
+        title: 'मिट्टी जानकारी',
+        desc: 'अपनी मिट्टी का प्रकार समझें और जो फसल उगानी है उसके लिए उसका मतलब जानें।',
+      },
+      {
+        title: 'लाइव मौसम',
+        desc: 'आपके असली खेत के लिए तुरंत पूर्वानुमान, बारिश और गर्मी के संकेत।',
+      },
+      {
+        title: 'जोखिम शील्ड',
+        desc: 'मौसम बिगड़ने से पहले जलभराव, गर्मी और पौधों के गिरने का स्पष्ट जोखिम सूचकांक।',
+      },
+      {
+        title: 'आपदा नक्शा',
+        desc: 'आसपास बाढ़, सूखा और तूफ़ान के अलर्ट देखें और पहले से तैयार रहें।',
+      },
+      {
+        title: 'डिजिटल ट्विन',
+        desc: 'आपके खेत का जीवंत मॉडल जो मिट्टी, फसल अवस्था और मौसम को एक नज़र में जोड़ता है।',
+      },
+      {
+        title: 'मंडी भाव',
+        desc: 'दूरी, ढुलाई खर्च और प्रति क्विंटल अनुमानित शुद्ध मुनाफ़े के साथ लाइव मंडी भाव।',
+      },
+      {
+        title: 'वित्तीय सिम्युलेटर',
+        desc: 'सीज़न तय करने से पहले लागत, उत्पादन और मुनाफ़े के परिदृश्य बनाएँ।',
+      },
+      {
+        title: 'अलर्ट और रिपोर्ट',
+        desc: 'समय पर अलर्ट और डाउनलोड करने योग्य रिपोर्ट, जिन्हें मंडी या बैंक ले जा सकें।',
+      },
+      {
+        title: 'कृषक वॉइस AI',
+        desc: 'हिंदी या अंग्रेज़ी में बोलकर अपनी फ़सल और खेत के बारे में पूछें।',
+      },
+      {
+        title: 'मोबाइल ऐप',
+        desc: 'कृषक को अपने फ़ोन पर इंस्टॉल करें और खेत में ऑफ़लाइन भी काम करें।',
+      },
+    ],
     login: 'लॉग इन',
     start: 'शुरू करें',
     heroTitle: 'प्रकृति के साथ बढ़ें।',

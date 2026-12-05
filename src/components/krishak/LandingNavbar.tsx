@@ -48,6 +48,7 @@ export function LandingNavbar({
     { href: '#top', label: t.home },
     { href: '#about', label: t.about },
     { href: '#features', label: t.features },
+    { href: '#modules', label: t.modules },
   ];
 
   return (

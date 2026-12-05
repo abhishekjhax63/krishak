@@ -1,6 +1,23 @@
 import { motion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { useRef } from 'react';
-import { CLOUD, CROP, LAND, LANDSCAPE, WEATHER } from './krishak/assets';
+import {
+  CLOUD,
+  CROP,
+  FEAT_DISASTER,
+  FEAT_FIND,
+  FEAT_FINANCE,
+  FEAT_MARKET,
+  FEAT_SOIL,
+  FEAT_VOICE,
+  IMG_CINEMATIC,
+  IMG_CROP_LEAF,
+  IMG_DIGITAL_TWIN,
+  IMG_PADDY,
+  IMG_WHEAT,
+  LAND,
+  LANDSCAPE,
+  WEATHER,
+} from './krishak/assets';
 import { CardCarousel, type CarouselCard } from './krishak/CardCarousel';
 import { LandingNavbar } from './krishak/LandingNavbar';
 import { Wordmark } from './krishak/Logo';
@@ -241,6 +258,74 @@ function Story({
   );
 }
 
+// One photo per KRISHAK module, in the same order as `landingCopy.modulesList`.
+const MODULE_IMAGES = [
+  IMG_CINEMATIC, // Dashboard
+  LAND, // My Lands
+  FEAT_FIND, // Find My Land
+  CROP, // Crop Care AI
+  FEAT_SOIL, // Soil Intelligence
+  WEATHER, // Live Weather
+  FEAT_DISASTER, // Risk Shield
+  IMG_PADDY, // Disaster Map
+  IMG_DIGITAL_TWIN, // Digital Twin
+  FEAT_MARKET, // Mandi Rates
+  FEAT_FINANCE, // Financial Simulator
+  IMG_WHEAT, // Alerts & Reports
+  FEAT_VOICE, // AI Voice Assistant
+  IMG_CROP_LEAF, // Mobile App
+];
+
+function Modules({ language }: { language: LandLang }) {
+  const t = landingCopy[language];
+  return (
+    <section id="modules" className="relative z-10 bg-background px-4 py-20 md:py-28">
+      <div className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.22em] text-emerald">{t.modulesKicker}</span>
+          <motion.h2
+            initial={{ y: 60, clipPath: 'inset(0 0 100% 0)' }}
+            whileInView={{ y: 0, clipPath: 'inset(0 0 0% 0)' }}
+            viewport={{ once: true, margin: '-80px' }}
+            transition={{ type: 'spring', stiffness: 80, damping: 18 }}
+            className="mt-4 text-[clamp(2.2rem,5vw,4rem)] font-semibold leading-[1] tracking-[-0.055em] text-foreground"
+          >
+            {t.modulesTitle}
+          </motion.h2>
+          <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">{t.modulesSub}</p>
+        </div>
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {t.modulesList.map((m, i) => (
+            <motion.article
+              key={m.title}
+              initial={{ y: 44, opacity: 0 }}
+              whileInView={{ y: 0, opacity: 1 }}
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ type: 'spring', stiffness: 90, damping: 18, delay: (i % 3) * 0.06 }}
+              className="group overflow-hidden rounded-[28px] border border-border bg-card shadow-soft"
+            >
+              <div className="relative aspect-[16/10] overflow-hidden">
+                <img
+                  src={MODULE_IMAGES[i] ?? LANDSCAPE}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.06]"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-forest-deep/78 via-forest-deep/12 to-transparent" />
+                <h3 className="text-shadow-hero absolute inset-x-5 bottom-4 text-xl font-semibold leading-tight tracking-tight text-on-image">
+                  {m.title}
+                </h3>
+              </div>
+              <p className="p-5 text-sm leading-relaxed text-muted-foreground">{m.desc}</p>
+            </motion.article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingPage({
   language,
   onToggleLanguage,
@@ -308,6 +393,7 @@ export function LandingPage({
           <ShinyButton onClick={onLogin}>{t.explore}</ShinyButton>
         </div>
       </section>
+      <Modules language={language} />
       <section id="about" className="overflow-hidden">
         <Story kicker={t.s1k} title={t.s1t} body={t.s1b} img={LAND} plot onExplore={onLogin} labels={labels} />
         <Story kicker={t.s2k} title={t.s2t} body={t.s2b} img={CROP} flip onExplore={onLogin} labels={labels} />
