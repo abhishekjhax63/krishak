@@ -160,6 +160,44 @@
   text-shadow: 0 2px 30px oklch(0.22 0.05 162 / 0.36);
 }
 
+/* --------------------------------------------------------------------------
+   INTERNAL BUTTON HIERARCHY (authenticated app only)
+   Primary   → lime surface, forest ink (subtle shine via the global sweep)
+   Secondary → forest surface, white ink (with a soft glass edge)
+   Tertiary  → frosted / transparent surface with a visible border
+   Gold       → reserved for premium branding & meaningful highlights only
+   -------------------------------------------------------------------------- */
+@utility kr-btn-lime {
+  background: linear-gradient(120deg, #bcef52, var(--kr-accent-lime) 56%, #8fd318);
+  color: var(--kr-brand-forest);
+  border: 1px solid color-mix(in srgb, #79ac17 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 12px 26px -16px rgba(16, 61, 45, 0.55);
+}
+
+@utility kr-btn-forest {
+  background: linear-gradient(160deg, #17563f, var(--kr-brand-forest) 68%, #0a2a1e);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 26px -16px rgba(10, 42, 30, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+@utility kr-btn-ghost {
+  background: color-mix(in srgb, var(--kr-surface) 66%, transparent);
+  color: var(--kr-premium-ink);
+  border: 1px solid var(--kr-soft-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@utility kr-btn-gold {
+  background: linear-gradient(100deg, #f0dca0, var(--kr-metallic-gold) 52%, #a9812f);
+  color: #3a2c07;
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 12px 26px -16px rgba(150, 116, 40, 0.6);
+}
+
 @utility preserve-3d {
   transform-style: preserve-3d;
 }
@@ -430,15 +468,29 @@
        (authenticated) surface. The legacy --krishak-* tokens above are
        kept for the untouched Lovable homepage / auth screens.
        ------------------------------------------------------------------ */
-    --kr-royal-forest: #062d23;
-    --kr-deep-emerald: #087f5b;
+    /* ------------------------------------------------------------------
+       CANONICAL AUTHENTICATED-DASHBOARD PALETTE (single source of truth)
+       Forest green · lime accent · white cards on a soft dashboard canvas.
+       Every internal surface, card, chip, field and label reads these.
+       ------------------------------------------------------------------ */
+    --kr-color-primary-forest: #103d2d;   /* Primary forest green */
+    --kr-color-lime: #a6e326;             /* Primary lime accent */
+    --kr-color-card: #ffffff;             /* Card background */
+    --kr-color-dashboard-bg: #f7f8f5;     /* Dashboard background */
+    --kr-color-text: #14251c;             /* Primary dark text */
+    --kr-color-text-secondary: #64766b;   /* Secondary text */
+    --kr-color-gold: #c5a059;             /* Premium gold accent */
+    --kr-color-card-border: #dde6db;      /* Card border */
+
+    --kr-royal-forest: #0b3023;
+    --kr-deep-emerald: #0f7a54;
     --kr-fresh-lime: #c6f36b;
-    --kr-metallic-gold: #d4af37;
-    --kr-warm-ivory: #f5f6f0;
-    --kr-pure-white: #ffffff;
-    --kr-premium-ink: #101d17;
-    --kr-secondary-text: #52635a;
-    --kr-soft-border: #dce5db;
+    --kr-metallic-gold: var(--kr-color-gold);
+    --kr-warm-ivory: var(--kr-color-dashboard-bg);
+    --kr-pure-white: var(--kr-color-card);
+    --kr-premium-ink: var(--kr-color-text);
+    --kr-secondary-text: var(--kr-color-text-secondary);
+    --kr-soft-border: var(--kr-color-card-border);
 
     /* ------------------------------------------------------------------
        PHASE 4 — PREMIUM MOBILE APPLICATION TOKENS
@@ -451,12 +503,12 @@
     --kr-accent-lime-hover: #94d318;
     --kr-app-bg: #ffffff;
     --kr-app-bg-secondary: #f7f8f5;
-    --kr-app-card: #f0f3ef;
-    --kr-app-text: #101b13;
-    --kr-app-text-secondary: #647168;
+    --kr-app-card: #ffffff;
+    --kr-app-text: #14251c;
+    --kr-app-text-secondary: #64766b;
     --kr-brand-forest: #103d2d;
     --kr-harvest-gold: #c5a059;
-    --kr-app-border: #e4e8e1;
+    --kr-app-border: #dde6db;
     --kr-app-danger: #dc4545;
     --kr-app-warning: #e9a23b;
 
@@ -495,8 +547,8 @@
 
   html {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
-    background-color: #f5f7f2;
-    color: #111a15;
+    background-color: #f7f8f5;
+    color: #14251c;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -1294,10 +1346,10 @@ html {
 
 /* Airy page canvas — a whisper of sage + sand light behind everything */
 .kr-app-canvas {
-  background-color: #f5f7f2;
+  background-color: #f7f8f5;
   background-image:
-    radial-gradient(130% 62% at 50% -12%, rgba(199,241,123, 0.34), transparent 62%),
-    radial-gradient(85% 46% at 102% 0%, rgba(192, 139, 87, 0.1), transparent 56%);
+    radial-gradient(130% 62% at 50% -12%, rgba(166, 227, 38, 0.16), transparent 62%),
+    radial-gradient(85% 46% at 102% 0%, rgba(197, 160, 89, 0.08), transparent 56%);
   background-attachment: fixed;
 }
 
@@ -1343,100 +1395,107 @@ main .kr-module-root h1 {
    Additive only: the Lovable homepage + auth screens keep their styling.
    ========================================================================== */
 
-/* ---------- Typography scale (responsive clamp) ---------- */
-.kr-display,
-.kr-font-display {
-  font-family: var(--kr-font-display);
-  letter-spacing: -0.028em;
-}
+/* ---------- Typography scale (responsive clamp) ----------
+   NOTE: These classes are declared inside @layer components on purpose.
+   Their colour defaults must be overridable by Tailwind text utilities
+   (e.g. `text-white` inside a dark hero card) — unlayered rules would
+   otherwise beat the utilities layer and render dark text on dark
+   backgrounds. Keep every colour-bearing typography class in this layer. */
+@layer components {
+  .kr-display,
+  .kr-font-display {
+    font-family: var(--kr-font-display);
+    letter-spacing: -0.028em;
+  }
 
-.kr-display {
-  font-size: clamp(1.6rem, 1.05rem + 2vw, 2.6rem);
-  line-height: 1.06;
-  font-weight: 800;
-  color: var(--kr-premium-ink);
-  text-wrap: balance;
-}
+  .kr-display {
+    font-size: clamp(1.6rem, 1.05rem + 2vw, 2.6rem);
+    line-height: 1.06;
+    font-weight: 800;
+    color: var(--kr-premium-ink);
+    text-wrap: balance;
+  }
 
-.kr-h1 {
-  font-family: var(--kr-font-display);
-  font-size: clamp(1.35rem, 1.05rem + 1.2vw, 1.9rem);
-  line-height: 1.14;
-  letter-spacing: -0.026em;
-  font-weight: 800;
-  color: var(--kr-premium-ink);
-  text-wrap: balance;
-}
+  .kr-h1 {
+    font-family: var(--kr-font-display);
+    font-size: clamp(1.35rem, 1.05rem + 1.2vw, 1.9rem);
+    line-height: 1.14;
+    letter-spacing: -0.026em;
+    font-weight: 800;
+    color: var(--kr-premium-ink);
+    text-wrap: balance;
+  }
 
-.kr-h2 {
-  font-family: var(--kr-font-display);
-  font-size: clamp(1.1rem, 0.95rem + 0.7vw, 1.4rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-weight: 700;
-  color: var(--kr-premium-ink);
-}
+  .kr-h2 {
+    font-family: var(--kr-font-display);
+    font-size: clamp(1.1rem, 0.95rem + 0.7vw, 1.4rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+    color: var(--kr-premium-ink);
+  }
 
-.kr-h3 {
-  font-family: var(--kr-font-display);
-  font-size: clamp(0.98rem, 0.9rem + 0.35vw, 1.1rem);
-  line-height: 1.28;
-  letter-spacing: -0.014em;
-  font-weight: 700;
-  color: var(--kr-premium-ink);
-}
+  .kr-h3 {
+    font-family: var(--kr-font-display);
+    font-size: clamp(0.98rem, 0.9rem + 0.35vw, 1.1rem);
+    line-height: 1.28;
+    letter-spacing: -0.014em;
+    font-weight: 700;
+    color: var(--kr-premium-ink);
+  }
 
-.kr-eyebrow {
-  font-family: var(--kr-font-body);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--kr-secondary-text);
-}
+  .kr-eyebrow {
+    font-family: var(--kr-font-body);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--kr-secondary-text);
+  }
 
-.kr-lead {
-  font-size: clamp(0.9rem, 0.86rem + 0.3vw, 1.02rem);
-  line-height: 1.6;
-  color: var(--kr-secondary-text);
-}
+  .kr-lead {
+    font-size: clamp(0.9rem, 0.86rem + 0.3vw, 1.02rem);
+    line-height: 1.6;
+    color: var(--kr-secondary-text);
+  }
 
-.kr-body {
-  font-size: 0.875rem;
-  line-height: 1.6;
-  color: var(--kr-secondary-text);
-}
+  .kr-body {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--kr-secondary-text);
+  }
 
-.kr-caption {
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--kr-secondary-text);
-}
+  .kr-caption {
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--kr-secondary-text);
+  }
 
-.kr-label {
-  font-family: var(--kr-font-body);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--kr-secondary-text);
-}
+  .kr-label {
+    font-family: var(--kr-font-body);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--kr-secondary-text);
+  }
 
-/* DM Sans tabular figures for all numerical data. */
-.kr-num {
-  font-family: var(--kr-font-numeric);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'cv01' 1;
-  letter-spacing: -0.01em;
-}
+  /* DM Sans tabular figures for all numerical data. */
+  .kr-num {
+    font-family: var(--kr-font-numeric);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'cv01' 1;
+    letter-spacing: -0.01em;
+  }
 
-.kr-num-lg {
-  font-family: var(--kr-font-numeric);
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--kr-premium-ink);
+  .kr-num-lg {
+    font-family: var(--kr-font-numeric);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--kr-premium-ink);
+  }
 }
 
 /* ---------- Surfaces ---------- */
@@ -1562,21 +1621,21 @@ main .kr-module-root h1 {
 }
 
 .kr-chip--emerald {
-  background: color-mix(in srgb, var(--kr-deep-emerald) 12%, transparent);
-  border-color: color-mix(in srgb, var(--kr-deep-emerald) 28%, transparent);
-  color: #04513a;
+  background: #d9efe4;
+  border-color: #b6dfca;
+  color: #0a5138;
 }
 
 .kr-chip--gold {
-  background: color-mix(in srgb, var(--kr-metallic-gold) 16%, transparent);
-  border-color: color-mix(in srgb, var(--kr-metallic-gold) 34%, transparent);
-  color: #7a5c14;
+  background: #f3e6c4;
+  border-color: #e3cf9e;
+  color: #6b4f10;
 }
 
 .kr-chip--lime {
-  background: color-mix(in srgb, var(--kr-fresh-lime) 28%, transparent);
-  border-color: color-mix(in srgb, var(--kr-fresh-lime) 46%, transparent);
-  color: #37551a;
+  background: #e6f7c2;
+  border-color: #cdeb96;
+  color: #2f4a12;
 }
 
 /* Status dot used inside risk/status chips. */
@@ -1613,7 +1672,7 @@ main .kr-module-root h1 {
 
 /* ---------- Sidebar ---------- */
 .kr-sidebar {
-  background: color-mix(in srgb, var(--kr-warm-ivory) 92%, transparent);
+  background: #fbfcfa;
   border-right: 1px solid var(--kr-soft-border);
   backdrop-filter: blur(18px) saturate(1.25);
   -webkit-backdrop-filter: blur(18px) saturate(1.25);
@@ -1629,21 +1688,22 @@ main .kr-module-root h1 {
   border-radius: 0.9rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--kr-secondary-text);
+  color: #3c4a42; /* readable charcoal */
   transition: background-color 220ms var(--kr-ease), color 200ms ease, transform 260ms var(--kr-spring);
 }
 
 .kr-sidebar-item:hover {
-  background: color-mix(in srgb, var(--kr-deep-emerald) 8%, transparent);
+  background: color-mix(in srgb, var(--kr-brand-forest) 7%, transparent);
   color: var(--kr-premium-ink);
 }
 
 .kr-sidebar-item[data-active='true'] {
-  background: color-mix(in srgb, var(--kr-deep-emerald) 12%, transparent);
-  color: #04513a;
+  background: color-mix(in srgb, var(--kr-brand-forest) 11%, transparent);
+  color: var(--kr-brand-forest);
+  font-weight: 700;
 }
 
-/* Sliding emerald indicator bar for the active sidebar item. */
+/* Sliding lime indicator bar for the active sidebar item. */
 .kr-sidebar-item::before {
   content: '';
   position: absolute;
@@ -1652,7 +1712,7 @@ main .kr-module-root h1 {
   width: 3px;
   height: 55%;
   border-radius: 9999px;
-  background: var(--kr-gradient-lime);
+  background: var(--kr-accent-lime);
   transform: translateY(-50%) scaleY(0);
   transform-origin: center;
   transition: transform 320ms var(--kr-spring);
@@ -1669,16 +1729,7 @@ main .kr-module-root h1 {
   background: var(--kr-surface);
   padding: 1rem 1.05rem;
   overflow: hidden;
-}
-.kr-stat::after {
-  content: '';
-  position: absolute;
-  right: -30%;
-  top: -60%;
-  width: 70%;
-  height: 160%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--kr-fresh-lime) 34%, transparent), transparent 68%);
-  pointer-events: none;
+  box-shadow: var(--kr-shadow-sm);
 }
 
 /* ---------- Loading skeleton ---------- */
@@ -1981,7 +2032,12 @@ main .kr-module-root h1 {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(105deg, rgba(6, 45, 35, 0.94) 0%, rgba(6, 45, 35, 0.82) 42%, rgba(6, 45, 35, 0.42) 100%);
+  background: linear-gradient(
+    105deg,
+    rgba(16, 61, 45, 0.95) 0%,
+    rgba(16, 61, 45, 0.84) 46%,
+    rgba(16, 61, 45, 0.55) 100%
+  );
 }
 .kr-hero-frame > .kr-hero-frame__body {
   position: relative;

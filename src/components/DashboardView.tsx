@@ -212,11 +212,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="kr-hero-frame__body p-5 sm:p-7 lg:p-8">
           <div className="flex flex-wrap items-center gap-2">
-            <Chip tone="lime">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--kr-accent-lime)] px-3 py-1 text-[0.72rem] font-bold text-[color:var(--kr-brand-forest)] shadow-[0_6px_16px_-8px_rgba(16,61,45,0.7)]">
               {t('dashboard.greeting')} · {t('nav.groups.overview')}
-            </Chip>
+            </span>
             {isDemoMode && activeFarm.isDemo ? (
-              <Chip tone="gold">{t('dashboard.demoBadge')}</Chip>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[color:var(--kr-color-gold)]/60 bg-[color:var(--kr-color-gold)] px-3 py-1 text-[0.72rem] font-bold text-[#3a2c07] shadow-[0_6px_16px_-8px_rgba(90,70,20,0.7)]">
+                {t('dashboard.demoBadge')}
+              </span>
             ) : null}
           </div>
 
@@ -254,7 +256,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </PremiumButton>
                       </form>
                     ) : (
-                      <span className="kr-lead text-white/85">
+                      <span className="kr-lead text-[#dcebd6]">
                         {t('dashboard.greeting')},{' '}
                         <strong className="font-bold text-white">{farmerName}</strong>
                       </span>
@@ -278,7 +280,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <p
                 data-testid="dashboard-plot-owner"
-                className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[color:var(--kr-fresh-lime)]"
+                className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[color:var(--kr-accent-lime)]"
               >
                 <User className="size-3.5 shrink-0" />
                 {language === 'hi'
@@ -286,25 +288,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   : `${t('dashboard.plotOwnershipPrefix')}: ${activeFarm.farmerName}`}
               </p>
 
-              <p className="kr-caption mt-1 text-white/70">
+              <p className="kr-caption mt-1 text-[#cfe3c8]">
                 {activeFarm.village}
                 {activeFarm.tehsil ? ` (${activeFarm.tehsil})` : ''}, {activeFarm.district}, {activeFarm.state}
                 {' · '}
                 {activeFarm.cropType}
                 {' · '}
-                <span className="kr-num font-semibold text-white">
+                <span className="kr-num font-bold text-[color:var(--kr-accent-lime)]">
                   {activeFarm.areaHectares} {ha} ({activeFarm.boundaryPoints.length} pts)
                 </span>
               </p>
               {(activeFarm.khataNumber || activeFarm.khesraNumber || activeFarm.soilType) && (
                 <p
                   data-testid="dashboard-khata-summary"
-                  className="kr-caption kr-num mt-1 text-white/70"
+                  className="kr-caption mt-1 text-[#e6f4df]"
                 >
-                  {language === 'hi'
-                    ? `ख़ाता: ${activeFarm.khataNumber || '-'} · खेसरा: ${activeFarm.khesraNumber || '-'}`
-                    : `Khata No: ${activeFarm.khataNumber || '-'} · Khesra No: ${activeFarm.khesraNumber || '-'}`}
-                  {activeFarm.soilType ? ` · ${activeFarm.soilType}` : ''}
+                  <span className="kr-num font-semibold">
+                    {language === 'hi' ? 'ख़ाता:' : 'Khata No:'}{' '}
+                    <span className="text-[color:var(--kr-accent-lime)]">{activeFarm.khataNumber || '-'}</span>
+                    {' · '}
+                    {language === 'hi' ? 'खेसरा:' : 'Khesra No:'}{' '}
+                    <span className="text-[color:var(--kr-accent-lime)]">{activeFarm.khesraNumber || '-'}</span>
+                  </span>
+                  {activeFarm.soilType ? (
+                    <>
+                      {' · '}
+                      <span className="kr-num font-semibold text-[color:var(--kr-accent-lime)]">
+                        {activeFarm.soilType}
+                      </span>
+                    </>
+                  ) : null}
                 </p>
               )}
             </div>

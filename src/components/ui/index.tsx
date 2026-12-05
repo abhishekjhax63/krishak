@@ -159,12 +159,12 @@ export const PremiumButton = forwardRef<HTMLButtonElement, PremiumButtonProps>(f
 
   const surface =
     variant === 'primary'
-      ? 'shiny-primary text-white border border-white/12'
+      ? 'kr-btn-lime'
       : variant === 'gold'
-        ? 'shiny-gold text-[#3a2c07] border border-[#c9a233]/50'
+        ? 'kr-btn-gold'
         : variant === 'secondary'
-          ? 'glass-secondary'
-          : 'bg-transparent text-[color:var(--kr-premium-ink)] hover:bg-[color:var(--kr-surface-ivory)]';
+          ? 'kr-btn-forest'
+          : 'kr-btn-ghost';
 
   const useMagnet = magnetic && !reduce && variant !== 'ghost';
   // Native button props are forwarded verbatim so every action still fires.
@@ -314,7 +314,7 @@ export function SectionHeader({
     <div className={cx('mb-3 flex items-start justify-between gap-3', className)}>
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
-          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color:var(--kr-surface-ivory)] text-[color:var(--kr-deep-emerald)] ring-1 ring-[color:var(--kr-soft-border)]">
+          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color:var(--kr-accent-lime)]/22 text-[color:var(--kr-brand-forest)] ring-1 ring-[color:var(--kr-soft-border)]">
             {icon}
           </span>
         ) : null}
@@ -411,7 +411,7 @@ export function AnimatedStatistic({
               className={cx(
                 'inline-flex size-7 items-center justify-center rounded-lg',
                 tone === 'plain'
-                  ? 'bg-[color:var(--kr-surface-ivory)] text-[color:var(--kr-deep-emerald)]'
+                  ? 'bg-[color:var(--kr-accent-lime)]/25 text-[color:var(--kr-brand-forest)]'
                   : 'bg-white/15 text-white',
               )}
             >

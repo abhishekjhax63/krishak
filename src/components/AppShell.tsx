@@ -98,7 +98,7 @@ export function AppSidebar({
                         collapsed && 'justify-center px-0',
                       )}
                     >
-                      <span className={cx('inline-flex size-5 shrink-0 items-center justify-center', isActive && 'text-[color:var(--kr-deep-emerald)]')}>
+                      <span className={cx('inline-flex size-5 shrink-0 items-center justify-center', isActive && 'text-[color:var(--kr-brand-forest)]')}>
                         {item.icon}
                       </span>
                       {!collapsed && <span className="truncate">{item.label}</span>}
