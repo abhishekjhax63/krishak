@@ -1,4 +1,6 @@
 rules_version = '2';
+// ARCHIVED DRAFT — do not deploy this file.
+// `firestore.rules` is the canonical policy used by the project and its tests.
 service cloud.firestore {
   match /databases/{database}/documents {
 

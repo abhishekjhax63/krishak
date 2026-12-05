@@ -53,7 +53,7 @@ KRISHAK ships an additional **Supabase (Postgres)** data layer alongside Cloud F
   - `/api/mandi/prices`: Server-side AGMARKNET proxy with state/district/commodity/market/date filters, pagination, 30-min cache, retries and normalisation (never returns a fabricated price).
   - `/api/mandi/history`: Historical modal-price series per commodity/market, built from verified snapshots.
   - `/api/ai/market-advisor`: Grounded Gemini market Q&A — retrieves real records first and answers only from them.
-- **Database & Auth**: Firebase Auth + Cloud Firestore (`firebase-blueprint.json`, `firestore.rules`). A **Supabase (Postgres)** data layer is also integrated server-side (`supabase/schema.sql`, `/api/db/*`) — see above.
+- **Database & Auth**: Firebase Auth + Cloud Firestore remain active for sign-in and current frontend persistence (`firebase-applet-config.json`, `firebase-blueprint.json`, `firestore.rules`). `DRAFT_firestore.rules` is an archived, non-deployed snapshot; `firestore.rules` is canonical and is covered by lint/tests. Supabase is an additional server-side Postgres layer (`supabase/schema.sql`, `/api/db/*`), not yet a replacement for the Firestore UI adapters.
 - **Known Limitations**:
   - `GEMINI_API_KEY` must be configured in the server environment (for Vercel, Project Settings → Environment Variables) for Gemini AI endpoints; otherwise, AI screens clearly report their unconfigured state and voice commands use the deterministic local parser.
   - `DATA_GOV_API_KEY` (free key from `https://data.gov.in/`) must be configured for the Mandi Intelligence module. Without it — or when the upstream API is unreachable — the module shows an explicit unavailable state and **no prices at all**, rather than fabricated data.
@@ -73,7 +73,7 @@ npm run dev
 
 ## Verification (local)
 
-- `npm run lint` → **clean TypeScript check** (`tsc --noEmit`; this script does not run ESLint).
+- `npm run lint` → **clean TypeScript unused-symbol check plus Firestore rules ESLint**.
 - `npx --yes tsx --test src/utils/krishak.test.ts src/utils/mandiAdvisor.test.ts src/services/weatherService.test.ts firestore.rules.test.ts` → **26 / 26 passing** (geospatial calculations, weather payload validation, risk, financial, resource optimizer, bilingual voice parsing, mandi integrity and Firestore rules).
 - `npm run build` → **success** (Vite production bundle, PWA service worker and Vercel server bundle).
 - The production build may report a large main JavaScript chunk; the Leaflet and chart libraries are split into separate chunks. Production integrations still depend on the environment variables configured in the hosting project.

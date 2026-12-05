@@ -1,6 +1,8 @@
 # KRISHAK — COMPLETE INTERNAL UI/UX TRANSFORMATION
 ## Page-by-page implementation report
 
+> Historical snapshot from Nov 28, 2026. This report records the UI-only transformation at that time; later commits added backend deployment, weather, permissions and additional data integrations. Local machine paths have been omitted.
+
 Project: KRISHAK (bilingual Hindi/English AgriTech PWA)
 Stack: React 19 · TypeScript 7 · Tailwind CSS v4 (`@tailwindcss/vite`) · Vite 8 · `motion` (Framer Motion) · Leaflet · Recharts · i18next · jsPDF · Firebase Auth + Firestore · vite-plugin-pwa
 Scope of this work: **every authenticated (internal) surface only.** The Lovable homepage, onboarding and auth screens, the premium animated bullock-cart logo, the backend, database records, auth, API integrations and all agricultural calculation engines were preserved.
@@ -9,7 +11,7 @@ Scope of this work: **every authenticated (internal) surface only.** The Lovable
 
 ## 1. Phase 0 — protection & checkpoint
 
-- Source checkpoint created before any edit: `/Users/abhishekkumarjha/Downloads/krishak-checkpoint-20261128-102905.tar.gz` (the project is not a git repository, so a tarball was used instead of a Git commit). Path also stored at `/tmp/kr-checkpoint-path.txt`.
+- At the time of this historical snapshot, a local source checkpoint was created because the project had not yet been placed under Git. That checkpoint was outside the repository and is not part of this deliverable; the repository is now version-controlled.
 - Protected and **verified unchanged after the work**: homepage hero photography (`/src/assets/images/hero_landscape.jpg`), `land_aerial.jpg`, cloud animation, `LandingPage`/`AuthScreen`/`OnboardingCarousel`/`krishak/*` components, the animated bullock-cart `KrishakLogo`, Firebase/Firestore, Gemini AI wiring, voice assistant, land search, Khata/Khesra integration, GPS, interactive maps, saved boundaries, crop recommendation, weather, soil, disaster, notifications, financial simulator, Digital Twin, reports, admin authorization, Hindi/English localization and offline support.
 - Homepage re-verified after the transformation: original hero image loads (`naturalWidth 1376`), logo present, 18 images with 0 broken, no horizontal overflow, 0 failed requests, 0 console errors.
 
