@@ -59,6 +59,11 @@ function Hero({ language }: { language: LandLang }) {
           alt="Lush green terraced Indian farmland with mountains under a blue sky"
           className="absolute inset-0 size-full object-cover object-top [mask-image:linear-gradient(to_bottom,transparent_55%,black_68%)]"
         />
+        {/* Bottom haze: melts the very base of the landscape into the page
+            background so the hero's lower edge is already white wherever the
+            next section slides over it. This is what removes the hard cut at
+            the source, independent of scroll position. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[18vh] bg-gradient-to-t from-background via-background/55 to-transparent" />
         <motion.div style={{ y: text }} className="absolute inset-x-0 top-[30%] z-40 px-5 text-center sm:top-[31%]">
           <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[150%] w-[min(900px,100%)] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,oklch(0.26_0.05_162/0.2),transparent)]" />
           <h1 className="text-shadow-hero overflow-hidden pb-[0.08em] text-[clamp(2.75rem,10vw,8.75rem)] font-semibold leading-[0.95] tracking-[-0.065em] text-on-image">
@@ -118,33 +123,46 @@ function Hero({ language }: { language: LandLang }) {
 }
 
 // Scroll-controlled cloud bank for the hero → section-2 boundary.
-// The plane is anchored to the boundary (top of the features section) and only
-// rises while the user scrolls — it is NOT auto-animated, so it freezes the
-// moment scrolling stops and reverses when scrolling back up. Three depth
-// planes move at different speeds for parallax; only `transform: translateY`
-// is animated (GPU-friendly), with no opacity fades and no white overlay.
+// `progress` runs 0 → 1 as the "Everything your land needs" section travels
+// from the bottom of the viewport to the top. Every plane only translates UP
+// (negative Y) as the user scrolls DOWN, so the bank lifts off the junction and
+// reveals section 2; scrolling back up plays it in reverse. Because it is driven
+// purely by scroll POSITION it freezes the instant scrolling stops — there is no
+// time-based idle drift. Only `transform: translateY` is animated (GPU-friendly).
+//
+// Geometry: the bank is anchored at the top of the boundary wrapper and reaches
+// well ABOVE it (into the landscape) and ~140–200px BELOW it (into the white
+// second section), so the clouds straddle the seam left-to-right instead of
+// hovering above it. The lowest plane's soft underside dissolves into the white
+// background.
 function CloudTransition({ progress }: { progress: MotionValue<number> }) {
-  const far = useTransform(progress, [0, 1], ['0vh', '-34vh']);
-  const near = useTransform(progress, [0, 1], ['0vh', '-72vh']);
-  const closest = useTransform(progress, [0, 1], ['0vh', '-118vh']);
+  const back = useTransform(progress, [0, 1], ['6vh', '-30vh']);
+  const mid = useTransform(progress, [0, 1], ['0vh', '-66vh']);
+  const front = useTransform(progress, [0, 1], ['-4vh', '-108vh']);
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0" aria-hidden="true">
-      {/* far, hazy plane — softest and slowest */}
-      <motion.div style={{ y: far }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
-        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-12%] top-[-10vh] w-[46%] min-w-[220px] opacity-75 [filter:blur(2.5px)_brightness(0.99)] sm:min-w-[380px]" />
-        <img src={CLOUD} alt="" decoding="async" className="absolute right-[-10%] top-[-14vh] w-[42%] min-w-[210px] -scale-x-100 opacity-75 [filter:blur(2.5px)_brightness(0.99)] sm:min-w-[350px]" />
-        <img src={CLOUD} alt="" decoding="async" className="absolute left-[27%] top-[-18vh] w-[40%] min-w-[200px] opacity-70 [filter:blur(3px)] sm:min-w-[330px]" />
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0" aria-hidden="true">
+      {/* Back plane — hazy, furthest, softest; covers the full width. */}
+      <motion.div style={{ y: back }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-14%] top-[-20vh] w-[50%] min-w-[240px] opacity-70 [filter:blur(3px)_brightness(1.01)] sm:min-w-[420px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[26%] top-[-24vh] w-[46%] min-w-[230px] opacity-65 [filter:blur(3.5px)_brightness(1.01)] sm:min-w-[400px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute right-[-12%] top-[-19vh] w-[48%] min-w-[235px] -scale-x-100 opacity-70 [filter:blur(3px)_brightness(1.01)] sm:min-w-[410px]" />
       </motion.div>
-      {/* near plane — reads as the main cloud layer */}
-      <motion.div style={{ y: near }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
-        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-15%] top-[-15vh] w-[58%] min-w-[260px] opacity-90 sm:min-w-[480px]" />
-        <img src={CLOUD} alt="" decoding="async" className="-scale-x-100 absolute right-[-13%] top-[-19vh] w-[52%] min-w-[240px] opacity-90 sm:min-w-[440px]" />
+      {/* Mid plane — the main bank that hides the hero / section-2 seam. */}
+      <motion.div style={{ y: mid }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[-16%] top-[-13vh] w-[58%] min-w-[265px] opacity-90 sm:min-w-[500px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[22%] top-[-17vh] w-[54%] min-w-[250px] opacity-88 sm:min-w-[470px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute right-[-15%] top-[-12vh] w-[56%] min-w-[260px] -scale-x-100 opacity-90 sm:min-w-[490px]" />
       </motion.div>
-      {/* closest plane — fastest, passes the camera first */}
-      <motion.div style={{ y: closest }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
-        <img src={CLOUD} alt="" decoding="async" className="absolute left-[6%] top-[-20vh] w-[48%] min-w-[230px] opacity-95 sm:min-w-[400px]" />
-        <img src={CLOUD} alt="" decoding="async" className="-scale-x-100 absolute right-[3%] top-[-24vh] w-[42%] min-w-[210px] opacity-95 sm:min-w-[360px]" />
+      {/* Front plane — nearest, fastest, lowest; its soft underside melts into
+          the white of section 2 so there is never a hard bottom edge. */}
+      <motion.div style={{ y: front }} className="absolute inset-x-0 top-0 h-0 will-change-transform">
+        <img src={CLOUD} alt="" decoding="async" className="absolute left-[1%] top-[-7vh] w-[50%] min-w-[240px] opacity-95 sm:min-w-[430px]" />
+        <img src={CLOUD} alt="" decoding="async" className="absolute right-[2%] top-[-9vh] w-[47%] min-w-[230px] -scale-x-100 opacity-95 sm:min-w-[410px]" />
       </motion.div>
+      {/* Gentle feather that dissolves the lowest cloud edges into the white
+          background of section 2. This is a blend aid layered ON TOP of the
+          realistic clouds — not a replacement for them. */}
+      <div className="absolute inset-x-0 top-[110px] h-[150px] bg-gradient-to-b from-transparent to-background md:top-[140px]" />
     </div>
   );
 }
@@ -388,25 +406,35 @@ export function LandingPage({
         onLogin={onLogin}
         onSignup={onSignup}
       />
-      <Hero language={language} />
-      <section ref={featuresRef} id="features" className="relative z-10 -mt-[20vh] bg-background px-4 pb-20 pt-10 md:pb-28">
-        <CloudTransition progress={cloudProgress} />
-        <motion.h2
-          initial={{ y: 70, clipPath: 'inset(0 0 100% 0)' }}
-          whileInView={{ y: 0, clipPath: 'inset(0 0 0% 0)' }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ type: 'spring', stiffness: 80, damping: 18 }}
-          className="mx-auto max-w-2xl text-center text-[clamp(2.6rem,6vw,5rem)] font-semibold leading-[0.98] tracking-[-0.06em] text-foreground"
-        >
-          {t.needsTitle}
-        </motion.h2>
-        <div className="mt-10 md:mt-14">
-          <CardCarousel items={cards} />
-        </div>
-        <div className="mt-8 flex justify-center">
-          <ShinyButton onClick={onLogin}>{t.explore}</ShinyButton>
-        </div>
-      </section>
+      {/* Shared hero → section-2 transition wrapper. Keeping the hero and the
+          "Everything your land needs" section inside ONE relative wrapper gives
+          the cloud bank a single coordinate system to straddle their boundary.
+          The bank lives here (not inside the hero) so it is never trapped — and
+          clipped — by the hero's sticky `overflow-hidden` viewport box. */}
+      <div className="relative">
+        <Hero language={language} />
+        <section ref={featuresRef} id="features" className="relative z-10 bg-background px-4 pb-20 pt-10 md:pb-28">
+          {/* z-20: above the white section background, below the content. */}
+          <CloudTransition progress={cloudProgress} />
+          <div className="relative z-30">
+            <motion.h2
+              initial={{ y: 70, clipPath: 'inset(0 0 100% 0)' }}
+              whileInView={{ y: 0, clipPath: 'inset(0 0 0% 0)' }}
+              viewport={{ once: true, margin: '-80px' }}
+              transition={{ type: 'spring', stiffness: 80, damping: 18 }}
+              className="mx-auto max-w-2xl text-center text-[clamp(2.6rem,6vw,5rem)] font-semibold leading-[0.98] tracking-[-0.06em] text-foreground"
+            >
+              {t.needsTitle}
+            </motion.h2>
+            <div className="mt-10 md:mt-14">
+              <CardCarousel items={cards} />
+            </div>
+            <div className="mt-8 flex justify-center">
+              <ShinyButton onClick={onLogin}>{t.explore}</ShinyButton>
+            </div>
+          </div>
+        </section>
+      </div>
       <Modules language={language} />
       <section id="about" className="overflow-hidden">
         <Story kicker={t.s1k} title={t.s1t} body={t.s1b} img={LAND} plot onExplore={onLogin} labels={labels} />
